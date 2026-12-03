@@ -31,9 +31,9 @@ const RAW = [
   ['ytw', 'うつ伏せY・T・W', 'scap', 1, '僧帽筋下部・中部', '親指を上、首をすくめない', '各5回', ''],
   ['pull', 'チューブ・プルアパート', 'scap', 1, '僧帽筋中部・三角筋後部', '胸の前で左右に開く', '15〜20回', ''],
   ['bearside', 'ベアクロール横歩き', 'scap', 2, '前鋸筋・体幹', '床を押し続けて横へ', '5m往復', ''],
-  ['jj', 'ジャンピングジャック', 'whole', 2, '全身', 'つなぎに最適', '20〜30秒', ''],
+  ['jj', 'ジャンピングジャック', 'whole', 2, '全身', 'つなぎに最適', '20〜30秒', 'j'],
   ['knee', 'ハイニー（その場）', 'whole', 3, '腸腰筋・下腿', '腕も振る', '20秒', ''],
-  ['burpee', 'バーピー（ジャンプ小さめ）', 'whole', 3, '全身', '崩れたらスプロールへ', '20秒', ''],
+  ['burpee', 'バーピー（ジャンプ小さめ）', 'whole', 3, '全身', '崩れたらスプロールへ', '20秒', 'j'],
   ['shuttle', 'シャトルラン（10m往復）', 'whole', 3, '全身・切り返し', '腰を落としてラインタッチ', '3往復×2', ''],
   ['skdash', 'スケーター→ダッシュ', 'whole', 3, '殿筋・全身', '横跳び3回→5mダッシュ', '4本', 'jc'],
   ['react', '反応スタート（色コーン）', 'ball', 3, '走塁・守備の一歩目', '色を言った方へ。姿勢を変える', '5m×6本', 'c'],
@@ -57,24 +57,47 @@ export const EX = RAW.map(a => ({ id: a[0], nm: a[1], cat: a[2], hr: a[3], tg: a
 
 export const CATS = [['lower', '下肢'], ['calf', '下腿・足部'], ['front', '体幹前面'], ['back', '体幹後面'], ['upper', '上肢'], ['scap', '肩甲帯'], ['whole', '全身'], ['ball', '野球動作'], ['game', 'ゲーム'], ['prep', '準備・整理']];
 
-// 枠の名前には番号を入れない（番号は表示のときに並び順から振る）
-export const BASE = [
-  { k: '1', nm: 'ウォームアップ', dur: 10, mode: 'list', hr: '中', cat: 'prep' },
-  { k: '2', nm: 'アジリティ・反応', dur: 10, mode: 'list', hr: '高', cat: 'ball' },
-  { k: '3', nm: 'サーキットA', dur: 20, mode: 'circ', w: 20, r: 10, n: 3, rr: 60, hr: '高', cat: 'lower' },
-  { k: '4', nm: '給水・休憩', dur: 5, mode: 'rest', hr: '低', cat: 'prep' },
-  { k: '5', nm: 'サーキットB', dur: 15, mode: 'circ', w: 30, r: 15, n: 2, rr: 60, hr: '中〜高', cat: 'upper' },
-  { k: '6', nm: 'フィニッシャー', dur: 8, mode: 'list', hr: '最高', cat: 'game' },
-  { k: '7', nm: 'クールダウン', dur: 7, mode: 'list', hr: '低', cat: 'prep' }
-];
+export const HRS = ['低', '中', '中〜高', '高', '最高'];
 
-export const PRE = {
-  A: { 2: ['react', 'skdash'], 3: ['jsq', 'mc', 'skater', 'lunge', 'glute'], 5: ['push', 'row', 'jj', 'er'], 6: ['relay'] },
-  B: { 2: ['shuttle', 'react'], 3: ['pst', 'sprawl', 'mbrot', 'knee', 'dead'], 5: ['bearside', 'ytw', 'burpee', 'bird'], 6: ['gorog'] },
-  C: { 2: ['react', 'lead'], 3: ['hop', 'lunge', 'pogo', 'pst', 'jj'], 5: ['mbchest', 'pull', 'hi5', 'pplus'], 6: ['shug'] }
+// 枠の種類ごとのテンプレート（追加したときの初期値）
+// 枠の名前には番号を入れない（番号は表示のときに並び順から振る）
+export const TYPES = {
+  warmup:   { label: 'ウォームアップ', nm: 'ウォームアップ', dur: 10, mode: 'list', hr: '中', cat: 'prep' },
+  agility:  { label: 'アジリティ・反応', nm: 'アジリティ・反応', dur: 10, mode: 'list', hr: '高', cat: 'ball' },
+  circuit:  { label: 'サーキット', nm: 'サーキット', dur: 20, mode: 'circ', w: 20, r: 10, n: 3, rr: 60, hr: '高', cat: 'lower' },
+  rest:     { label: '給水・休憩', nm: '給水・休憩', dur: 5, mode: 'rest', hr: '低', cat: 'prep' },
+  finisher: { label: 'フィニッシャー', nm: 'フィニッシャー', dur: 12, mode: 'list', hr: '最高', cat: 'game' },
+  cooldown: { label: 'クールダウン', nm: 'クールダウン', dur: 7, mode: 'list', hr: '低', cat: 'prep' },
+  free:     { label: '自由枠', nm: '自由枠', dur: 10, mode: 'list', hr: '中', cat: 'whole' }
 };
 
-export const COMMON = { 1: ['oni', 'dyn'], 7: ['walk', 'sts', 'stc', 'sth'] };
+// 初期の枠構成（合計75分）。先頭のウォームアップは固定
+export const BASE = [
+  { k: 'w', type: 'warmup', nm: 'ウォームアップ', dur: 10, mode: 'list', hr: '中', cat: 'prep' },
+  { k: 'a', type: 'agility', nm: 'アジリティ・反応', dur: 10, mode: 'list', hr: '高', cat: 'ball' },
+  { k: 'c1', type: 'circuit', nm: 'サーキットA', dur: 20, mode: 'circ', w: 20, r: 10, n: 3, rr: 60, hr: '高', cat: 'lower' },
+  { k: 'r', type: 'rest', nm: '給水・休憩', dur: 5, mode: 'rest', hr: '低', cat: 'prep' },
+  { k: 'c2', type: 'circuit', nm: 'サーキットB', dur: 18, mode: 'circ', w: 30, r: 15, n: 2, rr: 60, hr: '中〜高', cat: 'upper' },
+  { k: 'f', type: 'finisher', nm: 'フィニッシャー', dur: 12, mode: 'list', hr: '最高', cat: 'game' }
+];
+
+// ウォームアップの中身（全部外す・A/B/C週の読み込みでは変えない）
+export const WARMUP = ['oni', 'dyn'];
+// クールダウンの枠があるときに入れる整理運動
+export const COOL = ['walk', 'sts', 'stc', 'sth'];
+
+// A/B/C週：種類ごとに、出てくる順の枠へ入れる種目
+export const PRE = {
+  A: { agility: [['react', 'skdash']], circuit: [['jsq', 'mc', 'skater', 'lunge', 'glute'], ['push', 'row', 'jj', 'er']], finisher: [['relay']] },
+  B: { agility: [['shuttle', 'react']], circuit: [['pst', 'sprawl', 'mbrot', 'knee', 'dead'], ['bearside', 'ytw', 'burpee', 'bird']], finisher: [['gorog']] },
+  C: { agility: [['react', 'lead']], circuit: [['hop', 'lunge', 'pogo', 'pst', 'jj'], ['mbchest', 'pull', 'hi5', 'pplus']], finisher: [['shug']] }
+};
+
+// 段階1までの7枠（k='1'〜'7'）を、種類付きの新しい形式に移すための対応表
+export const LEGACY = {
+  1: { type: 'warmup', nm: 'ウォームアップ' }, 2: { type: 'agility', nm: 'アジリティ・反応' }, 3: { type: 'circuit', nm: 'サーキットA' },
+  4: { type: 'rest', nm: '給水・休憩' }, 5: { type: 'circuit', nm: 'サーキットB' }, 6: { type: 'finisher', nm: 'フィニッシャー' }, 7: { type: 'cooldown', nm: 'クールダウン' }
+};
 
 export const CAUTIONS = [
   '痛みがある子は、痛みの出ない種目だけにする。痛みが続く・投げると痛い・夜も痛い場合は、保護者に伝えて受診を勧める。',

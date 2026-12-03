@@ -1,6 +1,6 @@
 // サービスワーカー：一度開いたあとはオフラインでも起動できるようにする
 // ファイルを変えたら CACHE の版の番号を上げる（古いキャッシュは自動で消える）
-const CACHE = 'thursday-menu-v1';
+const CACHE = 'thursday-menu-v2';
 const FILES = [
   './',
   './index.html',
