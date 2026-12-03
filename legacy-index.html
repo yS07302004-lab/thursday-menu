@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>木曜メニュー作成</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a coach's working tool, clear and quick on a phone
+   IDEA a baseball practice plan card: one 75-minute strip split into blocks, filled from a drill box
+   PICTURE the 75-minute time strip at the top, blocks sized by minutes, tap to pick a block
+   COLOUR grass green band, white card, clay orange for the active block, stitch red for warnings
+   TYPE Zen Kaku Gothic New 900 titles + 500 text
+   LAYOUT laptop: strip across, editor left + drill box right, menu table below; phone: strip, editor, drill box, table */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111513);--ink:light-dark(#16191a,#eef1ec);--sub:light-dark(#5b6360,#a7b0ab);--line:light-dark(#dfe4e0,#2b332f);--card:light-dark(#f5f7f5,#1a201d);--grass:light-dark(#1f6b3a,#17502c);--clay:#c8642a;--red:#d23a32;--chip:light-dark(#eaf2ec,#22302a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.band{padding:20px max(4vw,16px)}
+.top{background:var(--grass);color:#fff;padding-bottom:18px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.1;margin:0 0 12px;font-weight:900;letter-spacing:-.01em}
+h2{font-size:20px;margin:0 0 10px;font-weight:900}
+.meta{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.meta label{display:flex;gap:8px;align-items:center;font-weight:700}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+.top input{border-color:transparent}
+button{font:inherit;font-weight:700;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,.seg:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
+button:active{transform:translateY(1px)}
+.step{display:inline-flex;align-items:center;gap:4px}
+.step button{min-width:44px;padding:0}
+.step output{min-width:3.2em;text-align:center;font-weight:900;white-space:nowrap}
+.top .step button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff}
+.strip{display:flex;height:84px;margin-top:16px;border-radius:12px;overflow:hidden;background:rgba(0,0,0,.2)}
+.seg{display:flex;flex-direction:column;justify-content:space-between;padding:8px;border-right:2px solid var(--grass);background:rgba(255,255,255,.12);color:#fff;cursor:pointer;overflow:hidden;transition:background .2s}
+.seg:last-child{border-right:0}
+.seg b{font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg span{font-size:13px;opacity:.9;white-space:nowrap}
+.seg.on{background:var(--clay)}
+.seg.rest{background:rgba(255,255,255,.05)}
+.sum{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:14px}
+.sum .bad{background:var(--red);padding:0 8px;border-radius:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tools button{background:#fff;color:#16301f;border-color:#fff}
+.tools button.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg)}
+.ed-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.ed-h .when{color:var(--sub);font-size:14px;white-space:nowrap}
+.modes{display:flex;gap:6px;margin:12px 0}
+.modes button{flex:1;padding:6px}
+.modes button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:8px;margin-bottom:12px}
+.params label{display:flex;flex-direction:column;font-size:13px;color:var(--sub);gap:2px}
+.params input{width:100%}
+.calc{background:var(--card);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+.calc strong{font-size:18px}
+.warn{color:var(--red);font-weight:700;font-size:14px;margin:4px 0}
+ol.items{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol.items li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 10px}
+.num{font-weight:900;color:var(--clay);width:1.4em}
+.it b{display:block;line-height:1.3}
+.it input{width:100%;min-height:36px;padding:4px 8px;margin-top:4px;font-size:16px}
+.it small{color:var(--sub);font-size:13px}
+.acts{display:flex;gap:4px}
+.acts button{min-width:40px;min-height:40px;padding:0;font-size:15px}
+.empty{color:var(--sub);font-size:14px;padding:14px;border:1px dashed var(--line);border-radius:10px;text-align:center}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.cats button{flex:none;padding:6px 12px;border-radius:999px}
+.cats button.on{background:var(--grass);color:#fff;border-color:var(--grass)}
+.opt{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px;color:var(--sub)}
+.opt input{min-height:22px;width:22px;height:22px}
+.box{display:grid;grid-template-columns:repeat(auto-fill,minmax(14em,1fr));gap:8px}
+.card{text-align:left;display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid transparent;border-radius:12px;padding:10px 12px;font-weight:500}
+.card:hover{border-color:var(--clay)}
+.card .nm{font-weight:900;line-height:1.3}
+.card .tg{font-size:13px;color:var(--sub)}
+.card .tp{font-size:13px}
+.card .bd{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.bd i{font-style:normal;font-size:12px;background:var(--chip);padding:1px 6px;border-radius:6px;white-space:nowrap}
+.bd i.ng{background:var(--red);color:#fff}
+.card.dim{opacity:.55}
+.hr{color:var(--clay);letter-spacing:1px;white-space:nowrap}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--sub)}
+td.t{white-space:nowrap;font-weight:700}
+.out-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+.info{color:var(--sub);font-size:14px;margin:4px 0}
+.ngt{font-style:normal;font-size:12px;background:var(--red);color:#fff;padding:1px 6px;border-radius:6px;white-space:nowrap}
+.note{font-size:13px;color:var(--sub);margin-top:10px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:861px){.cats{flex-wrap:wrap;overflow:visible}}
+@media(max-width:600px){.strip{height:72px}.seg{padding:6px 4px}.seg b{font-size:13px}.seg span{font-size:12px}.seg{justify-content:center;text-align:center}.seg b{display:none}.seg span{white-space:normal;line-height:1.3}.bl{display:none}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){.seg,.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>木曜メニュー作成</h1>
+  <div class="meta">
+    <label>日付 <input type="date" id="date"></label>
+    <span class="step" aria-label="人数"><b style="margin-right:4px">人数</b><button id="pm" aria-label="人数を減らす">−</button><output id="ppl">6人</output><button id="pp" aria-label="人数を増やす">＋</button></span>
+  </div>
+  <div class="strip" id="strip" role="tablist" aria-label="時間割"></div>
+  <div class="sum"><span id="total"></span><span id="hint"></span></div>
+  <div class="tools">
+    <button data-p="A">A週を読み込む</button><button data-p="B">B週を読み込む</button><button data-p="C">C週を読み込む</button>
+    <button class="ghost" id="undo">元に戻す</button><button class="ghost" id="clear">種目を全部外す</button>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="grid">
+    <section class="panel" id="editor" aria-live="polite"></section>
+    <section>
+      <h2>種目を選ぶ<span style="font-size:14px;font-weight:500;color:var(--sub)">　タップで選択中のブロックに追加</span></h2>
+      <div class="cats" id="cats"></div>
+      <label class="opt"><input type="checkbox" id="back"> 今日は腰に痛みのある子がいる（反る・ひねる種目に印）</label>
+      <div class="box" id="box"></div>
+    </section>
+  </div>
+
+  <section style="margin-top:32px">
+    <div class="out-h"><h2 style="margin:0">今日のメニュー表</h2><button id="copy">テキストでコピー</button></div>
+    <div class="table"><table><thead><tr><th>時間</th><th>ブロック</th><th>内容</th><th>心拍</th></tr></thead><tbody id="out"></tbody></table></div>
+    <p class="note">種目・目安はメニュー集（部位別）から。サーキットは表の回数ではなく時間で行います。ジャンプ系は1つのサーキットに2種目まで、続けて並べないのが目安です。内容は端末内にだけ保存されます。</p>
+  </section>
+</div></main>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const EX=[
+['air','エアスクワット','lower',2,'大腿四頭筋・大殿筋','かかと荷重、胸を張る','20秒で最大回数',''],
+['jsq','ジャンプスクワット','lower',2+1,'大腿四頭筋・大殿筋','静かな着地ができる子だけ','20秒','j'],
+['skater','スケータージャンプ','lower',3,'中殿筋・大殿筋','片脚で2秒止まれたら連続に','20秒','j'],
+['lunge','交互ランジ','lower',2,'大腿四頭筋・大殿筋','前の膝はつま先と同じ向き','左右10回ずつ',''],
+['goblet','ゴブレットスクワット（軽いKB・DB）','lower',2,'大腿四頭筋・大殿筋・体幹','崩れない軽さで','10〜12回','e'],
+['rdl','片脚ルーマニアンデッドリフト（自重）','lower',1,'ハムストリングス・大殿筋','腰を引き、背中は一直線','左右8回',''],
+['pogo','ポゴジャンプ','calf',2,'下腿三頭筋・足部','膝をほぼ曲げず小さく速く','20秒','j'],
+['quick','コーンクイックフット','calf',3,'下腿三頭筋・足部','細かく速く、合図で横移動','15秒×2',''],
+['hop','片脚ホップ（前後・左右）','calf',2,'下腿三頭筋・中殿筋','1回ずつ止まれる子だけ連続に','左右5回×2方向','j'],
+['calf','カーフレイズ（片脚）','calf',1,'下腿三頭筋','上で1秒止める','左右15回',''],
+['mc','マウンテンクライマー','front',3,'腹直筋・腸腰筋','お尻を上げすぎない','20秒',''],
+['pst','プランク・ショルダータップ','front',2,'腹横筋・腹斜筋','腰が揺れないように','20秒',''],
+['bear','ベアクロール（前後）','front',2,'体幹全体・肩周り','膝を5cm浮かせたまま','5m往復×2',''],
+['dead','デッドバグ','front',1,'腹横筋','腰を床につけたまま','左右10回',''],
+['mbrot','メディシンボール回旋パス（ペア）','front',2,'腹斜筋・殿筋群','背中合わせで横から渡す','左右10回','tw'],
+['sprawl','スプロール','front',3,'全身・体幹','手をつく→脚を後ろ→戻る','20秒',''],
+['glute','グルートブリッジ（両脚→片脚）','back',1,'大殿筋・ハムストリングス','腰を反らさず、お尻を締める','15回／片脚8回',''],
+['bird','バードドッグ','back',1,'脊柱起立筋・大殿筋','背中の物を落とさない','左右8回',''],
+['super','スーパーマン（パタパタ）','back',1,'脊柱起立筋・肩の後ろ','手足を浮かせ交互に小さく','20秒','b'],
+['kbdl','ケトルベル・デッドリフト（軽量）','back',2,'大殿筋・ハムストリングス','背中を丸めない','10回','e'],
+['push','プッシュアップ（膝つき可）','upper',2,'大胸筋・上腕三頭筋','体を一直線、胸から床へ','20秒で最大回数',''],
+['pplus','プッシュアップ・プラス','upper',1,'前鋸筋','肩甲骨だけで床を押す','10回',''],
+['inch','インチワーム','upper',2,'体幹・もも裏・肩','手で前へ歩いて腕立て姿勢','4回×2',''],
+['mbchest','メディシンボール・チェストパス（ペア）','upper',2,'大胸筋・上腕三頭筋','2〜3m離れて胸から','10回','t'],
+['hi5','ハイタッチ・プランク（ペア）','upper',2,'体幹・肩','向かい合って交互にタッチ','20秒',''],
+['row','チューブ・ロウ','scap',1,'菱形筋・僧帽筋中部','肩をすくめず寄せて引く','15〜20回',''],
+['er','チューブ外旋','scap',1,'棘下筋・小円筋','肘を体側から離さない','左右15回',''],
+['ytw','うつ伏せY・T・W','scap',1,'僧帽筋下部・中部','親指を上、首をすくめない','各5回',''],
+['pull','チューブ・プルアパート','scap',1,'僧帽筋中部・三角筋後部','胸の前で左右に開く','15〜20回',''],
+['bearside','ベアクロール横歩き','scap',2,'前鋸筋・体幹','床を押し続けて横へ','5m往復',''],
+['jj','ジャンピングジャック','whole',2,'全身','つなぎに最適','20〜30秒',''],
+['knee','ハイニー（その場）','whole',3,'腸腰筋・下腿','腕も振る','20秒',''],
+['burpee','バーピー（ジャンプ小さめ）','whole',3,'全身','崩れたらスプロールへ','20秒',''],
+['shuttle','シャトルラン（10m往復）','whole',3,'全身・切り返し','腰を落としてラインタッチ','3往復×2',''],
+['skdash','スケーター→ダッシュ','whole',3,'殿筋・全身','横跳び3回→5mダッシュ','4本','jc'],
+['react','反応スタート（色コーン）','ball',3,'走塁・守備の一歩目','色を言った方へ。姿勢を変える','5m×6本','c'],
+['lead','リード→帰塁ダッシュ','ball',3,'走塁の帰塁','サイドステップ3回→切り返し','6本','c'],
+['side','メディシンボール・サイドスロー（ペア）','ball',2,'打撃・投球の回旋','下半身から回し腕だけで投げない','左右8回','tw'],
+['goro','ゴロ捕球シャトル','ball',3,'守備の腰の低さ','腰を落として捕りコーンへ運ぶ','20秒','c'],
+['split','スプリットスクワット保持→ジャンプ','ball',2,'投球の踏み出し脚','幅は投球と同じくらい','左右5回','j'],
+['oni','鬼ごっこ系','prep',2,'全身','ルールを週替わりで','5分',''],
+['dyn','動的ストレッチ','prep',1,'全身','ハイニー・もも裏スイング・ワールドグレイテスト','5分',''],
+['walk','歩いて呼吸を整える','prep',1,'全身','','1分',''],
+['sts','ストレッチ（肩の後ろ）','prep',1,'肩後方','','左右30秒',''],
+['stc','ストレッチ（胸）','prep',1,'大胸筋','','30秒',''],
+['sth','ストレッチ（股関節・もも裏）','prep',1,'股関節・ハムストリングス','','左右30秒',''],
+['relay','種目つきリレー','game',3,'全身','折り返し地点でスクワット5回','8分',''],
+['gorog','ゴロ捕球シャトル チーム対抗','game',3,'全身','運んだ個数を競う','8分','c'],
+['leadg','リード→帰塁 勝ち抜き戦','game',3,'全身','合図に反応して帰塁','8分','c'],
+['shug','シャトルラン チームリレー','game',3,'全身','','8分','']
+].map(a=>({id:a[0],nm:a[1],cat:a[2],hr:a[3],tg:a[4],tp:a[5],dose:a[6],f:a[7]}));
+const BY=Object.fromEntries(EX.map(e=>[e.id,e]));
+const CATS=[['lower','下肢'],['calf','下腿・足部'],['front','体幹前面'],['back','体幹後面'],['upper','上肢'],['scap','肩甲帯'],['whole','全身'],['ball','野球動作'],['game','ゲーム'],['prep','準備・整理']];
+const BASE=[
+{k:'1',nm:'①ウォームアップ',dur:10,mode:'list',hr:'中',cat:'prep'},
+{k:'2',nm:'②アジリティ・反応',dur:10,mode:'list',hr:'高',cat:'ball'},
+{k:'3',nm:'③サーキットA',dur:20,mode:'circ',w:20,r:10,n:3,rr:60,hr:'高',cat:'lower'},
+{k:'4',nm:'④給水・休憩',dur:5,mode:'rest',hr:'低',cat:'prep'},
+{k:'5',nm:'⑤サーキットB',dur:15,mode:'circ',w:30,r:15,n:2,rr:60,hr:'中〜高',cat:'upper'},
+{k:'6',nm:'⑥フィニッシャー',dur:8,mode:'list',hr:'最高',cat:'game'},
+{k:'7',nm:'⑦クールダウン',dur:7,mode:'list',hr:'低',cat:'prep'}];
+const PRE={
+A:{2:['react','skdash'],3:['jsq','mc','skater','lunge','glute'],5:['push','row','jj','er'],6:['relay']},
+B:{2:['shuttle','react'],3:['pst','sprawl','mbrot','knee','dead'],5:['bearside','ytw','burpee','bird'],6:['gorog']},
+C:{2:['react','lead'],3:['hop','lunge','pogo','pst','jj'],5:['mbchest','pull','hi5','pplus'],6:['shug']}};
+const COMMON={1:['oni','dyn'],7:['walk','sts','stc','sth']};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const mmss=s=>Math.floor(s/60)+':'+pad(Math.round(s%60));
+const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+const item=id=>({id,note:BY[id].dose});
+function preset(p){const S=JSON.parse(JSON.stringify(BASE)).map(b=>{const ids=(PRE[p][b.k]||COMMON[b.k]||[]);b.items=ids.map(item);return b});return S}
+let st={date:today(),ppl:6,back:false,act:'3',cat:'lower',blocks:preset('A')};
+try{const s=JSON.parse(localStorage.getItem('thuMenu')||'null');if(s&&Array.isArray(s.blocks)&&s.blocks.length===7){st=Object.assign(st,s);st.date=today();st.back=false;st.blocks.forEach(b=>{b.items=(b.items||[]).filter(i=>i&&BY[i.id])});if(!st.blocks.some(b=>b.k===st.act))st.act='3';if(!CATS.some(c=>c[0]===st.cat))st.cat='lower'}}catch(e){}
+const hist=[];
+const save=()=>{try{localStorage.setItem('thuMenu',JSON.stringify(st))}catch(e){}};
+const push=()=>{hist.push(JSON.stringify(st.blocks));if(hist.length>40)hist.shift()};
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1400)};
+const blk=k=>st.blocks.find(b=>b.k===k);
+function work(b){const n=b.items.length;if(b.mode!=='circ'||!n)return 0;return b.n*n*(b.w+b.r)+(b.n-1)*b.rr}
+function warns(b){const w=[];if(b.mode==='rest')return w;if(b.mode==='circ'){const J=b.items.map(i=>BY[i.id].f.includes('j'));const jc=J.filter(Boolean).length;if(jc>2)w.push('ジャンプ系が'+jc+'種目あります（目安は2種目まで）');if(J.some((v,i)=>v&&J[i+1]))w.push('ジャンプ系が続けて並んでいます');if(b.items.some(i=>BY[i.id].f.includes('c')))w.push('指導者の合図が必要な種目が入っています（②⑥向き）');if(b.items.some(i=>BY[i.id].f.includes('e')))w.push('器具種目は、指導者がつくステーションだけにしてください');const s=work(b);if(s>b.dur*60)w.push('運動時間が枠を'+mmss(s-b.dur*60)+'超えています')}
+if(b.items.some(i=>BY[i.id].f.includes('t')))w.push('投げる種目：同じ向きに投げ、線を交差させない');if(st.back&&b.items.some(i=>/tw|b/.test(BY[i.id].f)))w.push('腰に痛みのある子は、印（腰痛NG）の種目を別の種目に替えてください');return w}
+function dose(b,i){return b.mode==='circ'?(b.w+'秒'):i.note}
+function strip(){let t=0;const tot=st.blocks.reduce((a,b)=>a+b.dur,0);$('strip').innerHTML=st.blocks.map(b=>{const s=t;t+=b.dur;return `<div class="seg${b.k===st.act?' on':''}${b.mode==='rest'?' rest':''}" role="tab" tabindex="0" aria-selected="${b.k===st.act}" data-k="${b.k}" style="flex:${b.dur} 1 0"><b>${esc(b.nm.slice(1))}</b><span>${b.nm[0]} ${b.dur}分</span></div>`}).join('');const ok=tot===75;$('total').innerHTML=`合計 <b>${tot}分</b> ／ 予定 75分 ${ok?'':`<span class="bad">${tot>75?'+':''}${tot-75}分</span>`}`;const p=st.ppl,h2=Math.ceil(p/2);const st4=p<=3?p+'か所（1人1か所）':p<=8?p+'か所（1人1か所）か'+h2+'か所（2人1組）':h2+'か所（2人1組）';$('hint').textContent=st.ppl+'人なら：'+st4}
+function startOf(k){let t=0;for(const b of st.blocks){if(b.k===k)return t;t+=b.dur}return t}
+function editor(){const b=blk(st.act);const s=startOf(b.k);const W=warns(b);const sec=work(b);
+let h=`<div class="ed-h"><h2>${esc(b.nm)}</h2><span class="when">${s}–${s+b.dur}分</span></div>
+<div class="step" style="margin-top:6px"><span style="margin-right:6px">枠の長さ</span><button data-a="dur-">−</button><output>${b.dur}分</output><button data-a="dur+">＋</button></div>
+<div class="modes">${[['circ','サーキット'],['list','種目リスト'],['rest','休憩']].map(m=>`<button data-m="${m[0]}" class="${b.mode===m[0]?'on':''}">${m[1]}</button>`).join('')}</div>`;
+if(b.mode==='circ'){h+=`<div class="params">${[['w','動く（秒）'],['r','移動（秒）'],['n','周回数'],['rr','周の間の休憩（秒）']].map(p=>`<label>${p[1]}<input type="number" inputmode="numeric" min="0" max="600" id="p-${p[0]}" data-p="${p[0]}" value="${b[p[0]]}"></label>`).join('')}</div>
+<div class="calc">1周 ${mmss(b.items.length*(b.w+b.r))} × ${b.n}周${b.n>1?` ＋ 周間休憩 ${mmss(b.rr)}×${b.n-1}`:''} → 運動 <strong>${mmss(sec)}</strong> ／ 枠 ${b.dur}:00 ${sec<=b.dur*60&&b.items.length?`→ 説明・デモに ${mmss(b.dur*60-sec)}`:''}</div>`}
+if(b.mode==='rest'){h+=`<div class="calc">給水・休憩の枠です。フォームの声かけと次の説明に使います。</div>`}
+h+=W.map(x=>`<p class="warn">！ ${esc(x)}</p>`).join('');const nI=b.items.length;if(b.mode==='circ'&&nI&&st.ppl>nI&&st.ppl%nI)h+=`<p class="info">${st.ppl}人で${nI}か所なので、1か所の人数が少しばらつきます</p>`;
+if(b.mode!=='rest'){h+=b.items.length?`<ol class="items">${b.items.map((i,n)=>{const e=BY[i.id];return `<li><span class="num">${n+1}</span><div class="it"><b>${esc(e.nm)}${st.back&&/tw|b/.test(e.f)?' <i class="ngt">腰痛NG</i>':''}</b>${b.mode==='circ'?`<small>${b.w}秒・${esc(e.tp)}</small>`:`<input aria-label="${esc(e.nm)}の目安" data-n="${n}" value="${esc(i.note)}">`}</div><div class="acts"><button data-u="${n}" aria-label="上へ">↑</button><button data-d="${n}" aria-label="下へ">↓</button><button data-x="${n}" aria-label="外す">×</button></div></li>`}).join('')}</ol>`:`<div class="empty">右（スマホでは下）の種目をタップすると、ここに入ります</div>`}
+$('editor').innerHTML=h}
+function cats(){$('cats').innerHTML=CATS.map(c=>`<button data-c="${c[0]}" class="${st.cat===c[0]?'on':''}">${c[1]}</button>`).join('')}
+function box(){const b=blk(st.act);const ids=b.items.map(i=>i.id);$('box').innerHTML=EX.filter(e=>e.cat===st.cat).map(e=>{const ng=st.back&&/(tw|b)/.test(e.f);const badges=[e.f.includes('j')?'ジャンプ':'',e.f.includes('t')?'投げる':'',e.f.includes('c')?'指導者の合図':'',e.f.includes('e')?'器具':'',ids.includes(e.id)?'追加済':''].filter(Boolean);return `<button class="card${b.mode==='rest'?' dim':''}" data-e="${e.id}"><span class="nm">${esc(e.nm)}</span><span class="tg">${esc(e.tg)} <span class="hr" aria-label="心拍${e.hr}">${stars(e.hr)}</span></span>${e.tp?`<span class="tp">${esc(e.tp)}</span>`:''}<span class="bd"><i>${esc(e.dose)}</i>${badges.map(x=>`<i>${x}</i>`).join('')}${ng?'<i class="ng">腰痛NG</i>':''}</span></button>`}).join('')}
+function rows(){let t=0;return st.blocks.map(b=>{const s=t;t+=b.dur;let c;if(b.mode==='rest')c='給水・休憩';else if(!b.items.length)c='（未設定）';else if(b.mode==='circ')c=b.items.map((i,n)=>(n+1)+'. '+BY[i.id].nm).join(' / ')+`\n各${b.w}秒（移動${b.r}秒）×${b.n}周、周の間${b.rr}秒`;else c=b.items.map(i=>BY[i.id].nm+'（'+i.note+'）').join(' / ');return {time:s+'–'+t+'分',nm:b.nm,c,hr:b.hr}})}
+function out(){$('out').innerHTML=rows().map(r=>`<tr><td class="t">${r.time}</td><td><span class="bn">${esc(r.nm[0])}</span><span class="bl">${esc(r.nm.slice(1))}</span></td><td style="white-space:pre-line">${esc(r.c)}</td><td style="white-space:nowrap">${esc(r.hr)}</td></tr>`).join('')}
+function all(){$('date').value=st.date;$('ppl').textContent=st.ppl+'人';$('back').checked=st.back;strip();editor();cats();box();out();save()}
+$('strip').addEventListener('click',e=>{const s=e.target.closest('.seg');if(!s)return;st.act=s.dataset.k;const b=blk(st.act);st.cat=b.cat;all()});
+$('strip').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}});
+$('pm').onclick=()=>{st.ppl=Math.max(1,st.ppl-1);all()};$('pp').onclick=()=>{st.ppl=Math.min(20,st.ppl+1);all()};
+$('date').onchange=e=>{st.date=e.target.value;save()};
+$('back').onchange=e=>{st.back=e.target.checked;all()};
+document.querySelectorAll('[data-p]').forEach(b=>{if(b.tagName==='BUTTON')b.onclick=()=>{push();st.blocks=preset(b.dataset.p);toast(b.dataset.p+'週を読み込みました');all()}});
+$('undo').onclick=()=>{const h=hist.pop();if(!h){toast('戻せる操作がありません');return}st.blocks=JSON.parse(h);all();toast('元に戻しました')};
+$('clear').onclick=()=>{push();st.blocks.forEach(b=>b.items=[]);all();toast('全部外しました（元に戻せます）')};
+$('cats').addEventListener('click',e=>{const c=e.target.closest('[data-c]');if(!c)return;st.cat=c.dataset.c;cats();box()});
+$('box').addEventListener('click',e=>{const c=e.target.closest('[data-e]');if(!c)return;const b=blk(st.act);if(b.mode==='rest'){toast('休憩の枠には追加できません');return}push();b.items.push(item(c.dataset.e));toast(b.nm+'に追加');all()});
+$('editor').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const b=blk(st.act);const d=t.dataset;
+if(d.a){push();b.dur=Math.max(1,Math.min(60,b.dur+(d.a==='dur+'?1:-1)))}
+else if(d.m){push();b.mode=d.m;if(d.m==='circ'&&b.w==null){Object.assign(b,{w:20,r:10,n:2,rr:60})}}
+else if(d.x!=null){push();b.items.splice(+d.x,1)}
+else if(d.u!=null){const i=+d.u;if(i<1)return;push();[b.items[i-1],b.items[i]]=[b.items[i],b.items[i-1]]}
+else if(d.d!=null){const i=+d.d;if(i>=b.items.length-1)return;push();[b.items[i+1],b.items[i]]=[b.items[i],b.items[i+1]]}
+else return;all()});
+$('editor').addEventListener('change',e=>{const t=e.target;const b=blk(st.act);if(t.dataset.p){const x=parseInt(t.value,10);if(isNaN(x)){all();return}push();b[t.dataset.p]=Math.max(t.dataset.p==='n'?1:0,Math.min(600,x));all()}else if(t.dataset.n!=null){push();b.items[+t.dataset.n].note=t.value;out();save()}});
+$('copy').onclick=async()=>{const txt='木曜トレーニング '+st.date+'（'+st.ppl+'人）\n'+rows().map(r=>`■${r.time} ${r.nm}［心拍${r.hr}］\n${r.c}`).join('\n');try{await navigator.clipboard.writeText(txt);toast('コピーしました')}catch(e){toast('コピーできませんでした')}};
+all();
+}
+</script>
+</body>
+</html>

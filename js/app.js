@@ -1,0 +1,220 @@
+// 画面と操作
+import { EX, CATS, BASE, PRE, COMMON, CAUTIONS } from './data.js';
+import { load, save as saveData, clearAll, sanitize, VERSION } from './storage.js';
+
+const BY = Object.fromEntries(EX.map(e => [e.id, e]));
+const NUMS = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const MISSING = { id: '', nm: '（削除された種目）', cat: '', hr: 0, tg: '', tp: '', dose: '', f: '' };
+
+// 種目の参照は必ずここを通す
+const getEx = id => BY[id] || MISSING;
+const flag = (id, re) => re.test(getEx(id).f);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const mmss = s => Math.floor(s / 60) + ':' + pad(Math.round(s % 60));
+const stars = n => { const k = Math.max(0, Math.min(3, Math.round(Number(n)) || 0)); return '★'.repeat(k) + '☆'.repeat(3 - k); };
+const item = id => ({ id, note: getEx(id).dose });
+const no = i => NUMS[i] || String(i + 1);
+
+function preset(p) {
+  return JSON.parse(JSON.stringify(BASE)).map(b => {
+    const list = (PRE[p][b.k] || COMMON[b.k] || []);
+    b.items = list.map(item);
+    return b;
+  });
+}
+
+const INITIAL = { ppl: 6, act: '3', cat: 'lower', blocks: preset('A') };
+let st = load(INITIAL);
+st.date = today();   // 日付は起動のたびに今日
+st.back = false;     // 腰痛チェックは起動のたびにオフ
+
+const hist = [];
+const save = () => saveData(st);
+const push = () => { hist.push(JSON.stringify(st.blocks)); if (hist.length > 40) hist.shift(); };
+let tt;
+const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1400); };
+const blk = k => st.blocks.find(b => b.k === k) || st.blocks[0];
+const idx = k => Math.max(0, st.blocks.findIndex(b => b.k === k));
+const label = b => no(idx(b.k)) + esc(b.nm);
+
+function work(b) {
+  const n = b.items.length;
+  if (b.mode !== 'circ' || !n) return 0;
+  return b.n * n * (b.w + b.r) + (b.n - 1) * b.rr;
+}
+
+function warns(b) {
+  const w = [];
+  if (b.mode === 'rest') return w;
+  if (b.mode === 'circ') {
+    const J = b.items.map(i => flag(i.id, /j/));
+    const jc = J.filter(Boolean).length;
+    if (jc > 2) w.push('ジャンプ系が' + jc + '種目あります（目安は2種目まで）');
+    if (J.some((v, i) => v && J[i + 1])) w.push('ジャンプ系が続けて並んでいます');
+    if (b.items.some(i => flag(i.id, /c/))) w.push('指導者の合図が必要な種目が入っています（アジリティ・フィニッシャー向き）');
+    if (b.items.some(i => flag(i.id, /e/))) w.push('器具種目は、指導者がつくステーションだけにしてください');
+    const s = work(b);
+    if (s > b.dur * 60) w.push('運動時間が枠を' + mmss(s - b.dur * 60) + '超えています');
+  }
+  if (b.items.some(i => flag(i.id, /t/))) w.push('投げる種目：同じ向きに投げ、線を交差させない');
+  if (st.back && b.items.some(i => flag(i.id, /tw|b/))) w.push('腰に痛みのある子は、印（腰痛NG）の種目を別の種目に替えてください');
+  return w;
+}
+
+function strip() {
+  let t = 0;
+  const tot = st.blocks.reduce((a, b) => a + b.dur, 0);
+  $('strip').innerHTML = st.blocks.map((b, i) => {
+    t += b.dur;
+    return `<div class="seg${b.k === st.act ? ' on' : ''}${b.mode === 'rest' ? ' rest' : ''}" role="tab" tabindex="0" aria-selected="${b.k === st.act}" data-k="${esc(b.k)}" style="flex:${Number(b.dur)} 1 0"><b>${esc(b.nm)}</b><span>${no(i)} ${Number(b.dur)}分</span></div>`;
+  }).join('');
+  const ok = tot === 75;
+  $('total').innerHTML = `合計 <b>${tot}分</b> ／ 予定 75分 ${ok ? '' : `<span class="bad">${tot > 75 ? '+' : ''}${tot - 75}分</span>`}`;
+  const p = st.ppl, h2 = Math.ceil(p / 2);
+  const txt = p <= 3 ? p + 'か所（1人1か所）' : p <= 8 ? p + 'か所（1人1か所）か' + h2 + 'か所（2人1組）' : h2 + 'か所（2人1組）';
+  $('hint').textContent = p + '人なら：' + txt;
+}
+
+function startOf(k) { let t = 0; for (const b of st.blocks) { if (b.k === k) return t; t += b.dur; } return t; }
+
+function editor() {
+  const b = blk(st.act);
+  const s = startOf(b.k);
+  const W = warns(b);
+  const sec = work(b);
+  let h = `<div class="ed-h"><h2>${label(b)}</h2><span class="when">${s}–${s + b.dur}分</span></div>
+<div class="step" style="margin-top:6px"><span style="margin-right:6px">枠の長さ</span><button data-a="dur-" aria-label="枠を短く">−</button><output>${Number(b.dur)}分</output><button data-a="dur+" aria-label="枠を長く">＋</button></div>
+<div class="modes">${[['circ', 'サーキット'], ['list', '種目リスト'], ['rest', '休憩']].map(m => `<button data-m="${m[0]}" class="${b.mode === m[0] ? 'on' : ''}">${m[1]}</button>`).join('')}</div>`;
+  if (b.mode === 'circ') {
+    h += `<div class="params">${[['w', '動く（秒）'], ['r', '移動（秒）'], ['n', '周回数'], ['rr', '周の間の休憩（秒）']].map(p => `<label>${p[1]}<input type="number" inputmode="numeric" min="0" max="600" id="p-${p[0]}" data-p="${p[0]}" value="${Number(b[p[0]])}"></label>`).join('')}</div>
+<div class="calc">1周 ${mmss(b.items.length * (b.w + b.r))} × ${b.n}周${b.n > 1 ? ` ＋ 周間休憩 ${mmss(b.rr)}×${b.n - 1}` : ''} → 運動 <strong>${mmss(sec)}</strong> ／ 枠 ${b.dur}:00 ${sec <= b.dur * 60 && b.items.length ? `→ 説明・デモに ${mmss(b.dur * 60 - sec)}` : ''}</div>`;
+  }
+  if (b.mode === 'rest') h += `<div class="calc">給水・休憩の枠です。フォームの声かけと次の説明に使います。</div>`;
+  h += W.map(x => `<p class="warn">！ ${esc(x)}</p>`).join('');
+  const nI = b.items.length;
+  if (b.mode === 'circ' && nI && st.ppl > nI && st.ppl % nI) h += `<p class="info">${st.ppl}人で${nI}か所なので、1か所の人数が少しばらつきます</p>`;
+  if (b.mode !== 'rest') {
+    h += nI ? `<ol class="items">${b.items.map((i, n) => {
+      const e = getEx(i.id);
+      const ng = st.back && /tw|b/.test(e.f) ? ' <i class="ngt">腰痛NG</i>' : '';
+      const body = b.mode === 'circ'
+        ? `<small>${Number(b.w)}秒・${esc(e.tp)}</small>`
+        : `<input aria-label="${esc(e.nm)}の目安" data-n="${n}" value="${esc(i.note)}">`;
+      return `<li><span class="num">${n + 1}</span><div class="it"><b>${esc(e.nm)}${ng}</b>${body}</div><div class="acts"><button data-u="${n}" aria-label="上へ">↑</button><button data-d="${n}" aria-label="下へ">↓</button><button data-x="${n}" aria-label="外す">×</button></div></li>`;
+    }).join('')}</ol>` : `<div class="empty">右（スマホでは下）の種目をタップすると、ここに入ります</div>`;
+  }
+  $('editor').innerHTML = h;
+}
+
+function cats() { $('cats').innerHTML = CATS.map(c => `<button data-c="${esc(c[0])}" class="${st.cat === c[0] ? 'on' : ''}">${esc(c[1])}</button>`).join(''); }
+
+function box() {
+  const b = blk(st.act);
+  const used = b.items.map(i => i.id);
+  $('box').innerHTML = EX.filter(e => e.cat === st.cat).map(e => {
+    const ng = st.back && /tw|b/.test(e.f);
+    const badges = [e.f.includes('j') ? 'ジャンプ' : '', e.f.includes('t') ? '投げる' : '', e.f.includes('c') ? '指導者の合図' : '', e.f.includes('e') ? '器具' : '', used.includes(e.id) ? '追加済' : ''].filter(Boolean);
+    return `<button class="card${b.mode === 'rest' ? ' dim' : ''}" data-e="${esc(e.id)}"><span class="nm">${esc(e.nm)}</span><span class="tg">${esc(e.tg)} <span class="hr" aria-label="心拍${Number(e.hr)}">${stars(e.hr)}</span></span>${e.tp ? `<span class="tp">${esc(e.tp)}</span>` : ''}<span class="bd"><i>${esc(e.dose)}</i>${badges.map(x => `<i>${x}</i>`).join('')}${ng ? '<i class="ng">腰痛NG</i>' : ''}</span></button>`;
+  }).join('');
+}
+
+function rows() {
+  let t = 0;
+  return st.blocks.map((b, k) => {
+    const s = t; t += b.dur;
+    let c;
+    if (b.mode === 'rest') c = '給水・休憩';
+    else if (!b.items.length) c = '（未設定）';
+    else if (b.mode === 'circ') c = b.items.map((i, n) => (n + 1) + '. ' + getEx(i.id).nm).join(' / ') + `\n各${b.w}秒（移動${b.r}秒）×${b.n}周、周の間${b.rr}秒`;
+    else c = b.items.map(i => getEx(i.id).nm + '（' + i.note + '）').join(' / ');
+    return { time: s + '–' + t + '分', no: no(k), nm: b.nm, c, hr: b.hr };
+  });
+}
+
+function out() {
+  $('out').innerHTML = rows().map(r => `<tr><td class="t">${esc(r.time)}</td><td><span class="bn">${esc(r.no)}</span><span class="bl">${esc(r.nm)}</span></td><td style="white-space:pre-line">${esc(r.c)}</td><td style="white-space:nowrap">${esc(r.hr)}</td></tr>`).join('');
+  $('cautions').innerHTML = CAUTIONS.map(c => `<li>${esc(c)}</li>`).join('');
+}
+
+function all() {
+  $('date').value = st.date;
+  $('ppl').textContent = st.ppl + '人';
+  $('back').checked = st.back;
+  strip(); editor(); cats(); box(); out(); save();
+}
+
+// ---- 操作 ----
+$('strip').addEventListener('click', e => {
+  const s = e.target.closest('.seg'); if (!s) return;
+  st.act = s.dataset.k;
+  st.cat = blk(st.act).cat || st.cat;
+  all();
+});
+$('strip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } });
+$('pm').onclick = () => { st.ppl = Math.max(1, st.ppl - 1); all(); };
+$('pp').onclick = () => { st.ppl = Math.min(20, st.ppl + 1); all(); };
+$('date').onchange = e => { st.date = e.target.value; };
+$('back').onchange = e => { st.back = e.target.checked; all(); };
+document.querySelectorAll('button[data-p]').forEach(b => {
+  b.onclick = () => { push(); st.blocks = preset(b.dataset.p); toast(b.dataset.p + '週を読み込みました'); all(); };
+});
+$('undo').onclick = () => { const h = hist.pop(); if (!h) { toast('戻せる操作がありません'); return; } st.blocks = JSON.parse(h); all(); toast('元に戻しました'); };
+$('clear').onclick = () => { push(); st.blocks.forEach(b => { b.items = []; }); all(); toast('全部外しました（元に戻せます）'); };
+$('cats').addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (!c) return; st.cat = c.dataset.c; cats(); box(); });
+$('box').addEventListener('click', e => {
+  const c = e.target.closest('[data-e]'); if (!c) return;
+  const b = blk(st.act);
+  if (b.mode === 'rest') { toast('休憩の枠には追加できません'); return; }
+  push(); b.items.push(item(c.dataset.e)); toast(no(idx(b.k)) + b.nm + 'に追加'); all();
+});
+$('editor').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const b = blk(st.act); const d = t.dataset;
+  if (d.a) { push(); b.dur = Math.max(1, Math.min(60, b.dur + (d.a === 'dur+' ? 1 : -1))); }
+  else if (d.m) { push(); b.mode = d.m; if (d.m === 'circ' && b.w == null) Object.assign(b, { w: 20, r: 10, n: 2, rr: 60 }); }
+  else if (d.x != null) { push(); b.items.splice(+d.x, 1); }
+  else if (d.u != null) { const i = +d.u; if (i < 1) return; push(); [b.items[i - 1], b.items[i]] = [b.items[i], b.items[i - 1]]; }
+  else if (d.d != null) { const i = +d.d; if (i >= b.items.length - 1) return; push(); [b.items[i + 1], b.items[i]] = [b.items[i], b.items[i + 1]]; }
+  else return;
+  all();
+});
+$('editor').addEventListener('change', e => {
+  const t = e.target; const b = blk(st.act);
+  if (t.dataset.p) {
+    const x = parseInt(t.value, 10);
+    if (isNaN(x)) { all(); return; }
+    push(); b[t.dataset.p] = Math.max(t.dataset.p === 'n' ? 1 : 0, Math.min(600, x)); all();
+  } else if (t.dataset.n != null) {
+    push(); b.items[+t.dataset.n].note = t.value.slice(0, 200); out(); save();
+  }
+});
+$('copy').onclick = async () => {
+  const txt = '木曜トレーニング ' + st.date + '（' + st.ppl + '人）\n'
+    + rows().map(r => `■${r.time} ${r.no}${r.nm}［心拍${r.hr}］\n${r.c}`).join('\n')
+    + '\n\n【注意】\n' + CAUTIONS.map(c => '・' + c).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('コピーしました'); }
+  catch (e) { toast('コピーできませんでした'); }
+};
+
+// ---- 設定 ----
+const dlg = $('settings');
+$('openSettings').onclick = () => { $('confirmReset').hidden = true; $('ver').textContent = 'データ形式 v' + VERSION; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); };
+$('closeSettings').onclick = () => dlg.close ? dlg.close() : dlg.removeAttribute('open');
+$('askReset').onclick = () => { $('confirmReset').hidden = false; };
+$('noReset').onclick = () => { $('confirmReset').hidden = true; };
+$('doReset').onclick = () => {
+  clearAll();
+  st = sanitize(null, INITIAL); st.date = today(); st.back = false;
+  hist.length = 0;
+  dlg.close ? dlg.close() : dlg.removeAttribute('open');
+  all(); toast('初期状態に戻しました');
+};
+
+all();
+
+// ---- オフライン起動のための Service Worker ----
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

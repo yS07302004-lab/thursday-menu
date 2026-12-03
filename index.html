@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f6b3a">
+<title>木曜メニュー作成</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="木曜メニュー">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>木曜メニュー作成</h1>
+  <div class="meta">
+    <label>日付 <input type="date" id="date"></label>
+    <span class="step" aria-label="人数"><b style="margin-right:4px">人数</b><button id="pm" aria-label="人数を減らす">−</button><output id="ppl">6人</output><button id="pp" aria-label="人数を増やす">＋</button></span>
+  </div>
+  <div class="strip" id="strip" role="tablist" aria-label="時間割"></div>
+  <div class="sum"><span id="total"></span><span id="hint"></span></div>
+  <div class="tools">
+    <button data-p="A">A週を読み込む</button><button data-p="B">B週を読み込む</button><button data-p="C">C週を読み込む</button>
+    <button class="ghost" id="undo">元に戻す</button><button class="ghost" id="clear">種目を全部外す</button><button class="ghost" id="openSettings">設定</button>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="grid">
+    <section class="panel" id="editor" aria-live="polite"></section>
+    <section>
+      <h2>種目を選ぶ<span style="font-size:14px;font-weight:500;color:var(--sub)">　タップで選択中のブロックに追加</span></h2>
+      <div class="cats" id="cats"></div>
+      <label class="opt"><input type="checkbox" id="back"> 今日は腰に痛みのある子がいる（反る・ひねる種目に印）</label>
+      <div class="box" id="box"></div>
+    </section>
+  </div>
+
+  <section style="margin-top:32px">
+    <div class="out-h"><h2 style="margin:0">今日のメニュー表</h2><button id="copy">テキストでコピー</button></div>
+    <div class="table"><table><thead><tr><th>時間</th><th>ブロック</th><th>内容</th><th>心拍</th></tr></thead><tbody id="out"></tbody></table></div>
+    <ul class="cautions" id="cautions"></ul>
+    <p class="note">種目・目安はメニュー集（部位別）から。サーキットは表の回数ではなく時間で行います。ジャンプ系は1つのサーキットに2種目まで、続けて並べないのが目安です。内容は端末内にだけ保存されます。</p>
+  </section>
+</div></main>
+
+<dialog id="settings">
+  <h2>設定</h2>
+  <p style="margin:0">保存データを消して、最初の状態（A週）に戻します。元に戻すことはできません。</p>
+  <div class="row"><button class="danger" id="askReset">初期状態に戻す</button><button id="closeSettings">閉じる</button></div>
+  <div id="confirmReset" hidden>
+    <p class="warn">本当に戻しますか？</p>
+    <div class="row"><button class="danger" id="doReset">はい、戻す</button><button id="noReset">やめる</button></div>
+  </div>
+  <p class="ver" id="ver"></p>
+</dialog>
+
+<div class="toast" id="toast"></div>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
