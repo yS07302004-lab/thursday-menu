@@ -1,14 +1,28 @@
 // 画面と操作
-import { EX, CATS, TYPES, BASE, PRE, WARMUP, COOL, CAUTIONS } from './data.js';
-import { load, save as saveData, clearAll, sanitize, toJSON, fromTemplate, VERSION, MAX_BLOCKS } from './storage.js';
+import { EX, CATS, TYPES, BASE, PRE, WARMUP, COOL, CAUTIONS, FLAGS } from './data.js';
+import { load, save as saveData, clearAll, sanitize, toJSON, fromTemplate, cleanEx, VERSION, MAX_BLOCKS, MAX_CUSTOM } from './storage.js';
 
-const BY = Object.fromEntries(EX.map(e => [e.id, e]));
 const NUMS = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
-const MISSING = { id: '', nm: '（削除された種目）', cat: '', hr: 0, tg: '', tp: '', dose: '', f: '' };
+const MISSING = { id: '', nm: '（削除された種目）', cat: '', hr: 0, tg: '', tp: '', dose: '', jump: false, throw: false, cue: false, equip: false, backNG: false, missing: true };
+const CATNAME = Object.fromEntries(CATS);
 
-// 種目の参照は必ずここを通す
+// 種目の一覧：最初から入っている種目（編集を反映）＋自分で追加した種目
+let BY = {}, LIST = [];
+function rebuild(lib) {
+  BY = {};
+  for (const e of EX) {
+    const o = lib.over[e.id];
+    BY[e.id] = { ...e, ...(o || {}), id: e.id, builtin: true, edited: !!o, hidden: lib.hidden.includes(e.id) };
+  }
+  for (const c of lib.custom) BY[c.id] = { ...c, builtin: false, edited: false, hidden: false };
+  LIST = Object.values(BY);
+}
+const EMPTY_LIB = { custom: [], over: {}, hidden: [] };
+rebuild(EMPTY_LIB);
+
+// 種目の参照は必ずここを通す（非表示の種目も引ける。削除された種目は MISSING）
 const getEx = id => BY[id] || MISSING;
-const flag = (id, re) => re.test(getEx(id).f);
+const flag = (id, f) => !!getEx(id)[f];
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,8 +65,9 @@ function initialBlocks() {
   return blocks;
 }
 
-const INITIAL = { ppl: 6, act: 'c1', cat: 'lower', blocks: initialBlocks() };
+const INITIAL = { ppl: 6, act: 'c1', cat: 'lower', blocks: initialBlocks(), lib: EMPTY_LIB };
 let st = load(INITIAL);
+rebuild(st.lib);
 st.date = today();   // 日付は起動のたびに今日
 st.back = false;     // 腰痛チェックは起動のたびにオフ
 
@@ -60,7 +75,12 @@ const hist = [];
 const save = () => saveData(st);
 const push = () => { hist.push(JSON.stringify(st.blocks)); if (hist.length > 40) hist.shift(); };
 let tt;
-const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1400); };
+const toast = m => {
+  const t = $('toast');
+  // ダイアログを開いているときは、ダイアログの中に出す（背景の後ろに隠れないように）
+  const d = document.querySelector('dialog[open]') || document.body;
+  if (t.parentElement !== d) d.appendChild(t);
+  t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1400); };
 const blk = k => st.blocks.find(b => b.k === k) || st.blocks[0];
 const idx = k => Math.max(0, st.blocks.findIndex(b => b.k === k));
 const label = b => no(idx(b.k)) + esc(b.nm);
@@ -75,19 +95,19 @@ function warns(b) {
   const w = [];
   if (b.mode === 'rest') return w;
   if (b.mode === 'circ') {
-    const J = b.items.map(i => flag(i.id, /j/));
+    const J = b.items.map(i => flag(i.id, 'jump'));
     const jc = J.filter(Boolean).length;
     if (jc > 2) w.push('ジャンプ系が' + jc + '種目あります（目安は2種目まで）');
     if (J.some((v, i) => v && J[i + 1])) w.push('ジャンプ系が続けて並んでいます');
     // 周回のつなぎ目（最後の種目→次の周の最初の種目）
     else if (b.n > 1 && J.length > 2 && J[0] && J[J.length - 1]) w.push('周回のつなぎ目（最後→最初）でジャンプ系が続きます');
-    if (b.items.some(i => flag(i.id, /c/))) w.push('指導者の合図が必要な種目が入っています（アジリティ・フィニッシャー向き）');
-    if (b.items.some(i => flag(i.id, /e/))) w.push('器具種目は、指導者がつくステーションだけにしてください');
+    if (b.items.some(i => flag(i.id, 'cue'))) w.push('指導者の合図が必要な種目が入っています（アジリティ・フィニッシャー向き）');
+    if (b.items.some(i => flag(i.id, 'equip'))) w.push('器具種目は、指導者がつくステーションだけにしてください');
     const s = work(b);
     if (s > b.dur * 60) w.push('運動時間が枠を' + mmss(s - b.dur * 60) + '超えています');
   }
-  if (b.items.some(i => flag(i.id, /t/))) w.push('投げる種目：同じ向きに投げ、線を交差させない');
-  if (st.back && b.items.some(i => flag(i.id, /tw|b/))) w.push('腰に痛みのある子は、印（腰痛NG）の種目を別の種目に替えてください');
+  if (b.items.some(i => flag(i.id, 'throw'))) w.push('投げる種目：同じ向きに投げ、線を交差させない');
+  if (st.back && b.items.some(i => flag(i.id, 'backNG'))) w.push('腰に痛みのある子は、印（腰痛NG）の種目を別の種目に替えてください');
   return w;
 }
 
@@ -135,7 +155,7 @@ function editor() {
   if (b.mode !== 'rest') {
     h += nI ? `<ol class="items">${b.items.map((it, n) => {
       const e = getEx(it.id);
-      const ng = st.back && /tw|b/.test(e.f) ? ' <i class="ngt">腰痛NG</i>' : '';
+      const ng = st.back && e.backNG ? ' <i class="ngt">腰痛NG</i>' : '';
       const body = b.mode === 'circ'
         ? `<small>${Number(b.w)}秒・${esc(e.tp)}</small>`
         : `<input aria-label="${esc(e.nm)}の目安" data-n="${n}" value="${esc(it.note)}">`;
@@ -150,9 +170,11 @@ function cats() { $('cats').innerHTML = CATS.map(c => `<button data-c="${esc(c[0
 function box() {
   const b = blk(st.act);
   const used = b.items.map(i => i.id);
-  $('box').innerHTML = EX.filter(e => e.cat === st.cat).map(e => {
-    const ng = st.back && /tw|b/.test(e.f);
-    const badges = [e.f.includes('j') ? 'ジャンプ' : '', e.f.includes('t') ? '投げる' : '', e.f.includes('c') ? '指導者の合図' : '', e.f.includes('e') ? '器具' : '', used.includes(e.id) ? '追加済' : ''].filter(Boolean);
+  const list = LIST.filter(e => e.cat === st.cat && !e.hidden);
+  if (!list.length) { $('box').innerHTML = `<div class="empty">このカテゴリに表示する種目がありません（「種目を管理」で追加・表示できます）</div>`; return; }
+  $('box').innerHTML = list.map(e => {
+    const ng = st.back && e.backNG;
+    const badges = [e.jump ? 'ジャンプ' : '', e.throw ? '投げる' : '', e.cue ? '指導者の合図' : '', e.equip ? '器具' : '', !e.builtin ? '自作' : '', used.includes(e.id) ? '追加済' : ''].filter(Boolean);
     return `<button class="card${b.mode === 'rest' ? ' dim' : ''}" data-e="${esc(e.id)}"><span class="nm">${esc(e.nm)}</span><span class="tg">${esc(e.tg)} <span class="hr" aria-label="心拍${Number(e.hr)}">${stars(e.hr)}</span></span>${e.tp ? `<span class="tp">${esc(e.tp)}</span>` : ''}<span class="bd"><i>${esc(e.dose)}</i>${badges.map(x => `<i>${x}</i>`).join('')}${ng ? '<i class="ng">腰痛NG</i>' : ''}</span></button>`;
   }).join('');
 }
@@ -298,6 +320,7 @@ $('noReset').onclick = () => { $('confirmReset').hidden = true; };
 $('doReset').onclick = () => {
   clearAll();
   st = sanitize(null, INITIAL); st.date = today(); st.back = false;
+  rebuild(st.lib);
   hist.length = 0;
   closeDlg(); notice('');
   all(); toast('初期状態に戻しました');
@@ -318,8 +341,94 @@ $('importJson').onclick = () => {
   push();
   const next = sanitize(raw, INITIAL);
   st = { ...next, date: st.date, back: st.back };
+  rebuild(st.lib);
   closeDlg(); notice('');
-  all(); toast('データを読み込みました（元に戻せます）');
+  all(); toast('データを読み込みました');
+};
+
+// ---- 種目を管理 ----
+const mg = $('manage');
+let editing = null; // 編集中の種目 ID（新規は ''）
+const closeMg = () => mg.close ? mg.close() : mg.removeAttribute('open');
+$('mCat').innerHTML = `<option value="">すべて</option>` + CATS.map(c => `<option value="${esc(c[0])}">${esc(c[1])}</option>`).join('');
+$('fCat').innerHTML = CATS.map(c => `<option value="${esc(c[0])}">${esc(c[1])}</option>`).join('');
+$('fFlags').innerHTML = FLAGS.map(([f, l]) => `<label><input type="checkbox" id="fl-${f}"> ${esc(l)}</label>`).join('');
+
+function mList() {
+  const c = $('mCat').value;
+  const list = LIST.filter(e => !c || e.cat === c);
+  $('mItems').innerHTML = list.map(e => {
+    const tags = [!e.builtin ? '自作' : '', e.edited ? '編集済' : '', e.hidden ? '非表示' : ''].filter(Boolean);
+    return `<li class="${e.hidden ? 'hid' : ''}"><div><b>${esc(e.nm)}</b><small>${esc(CATNAME[e.cat] || '')} ${stars(e.hr)}</small>${tags.map(t => `<i>${t}</i>`).join('')}</div><button data-ed="${esc(e.id)}">編集</button></li>`;
+  }).join('') || '<li class="empty">種目がありません</li>';
+}
+function mShow(view) { $('mList').hidden = view !== 'list'; $('mForm').hidden = view !== 'form'; $('mConfirm').hidden = true; }
+function mOpenForm(id) {
+  editing = id;
+  const e = id ? getEx(id) : { nm: '', cat: $('mCat').value || st.cat, tg: '', tp: '', dose: '', hr: 2 };
+  $('mTitle').textContent = id ? '種目を編集' : '新しい種目';
+  $('fNm').value = e.nm; $('fCat').value = e.cat; $('fTg').value = e.tg; $('fTp').value = e.tp; $('fDose').value = e.dose; $('fHr').value = String(e.hr || 2);
+  for (const [f] of FLAGS) $('fl-' + f).checked = !!e[f];
+  const builtin = !!(id && e.builtin);
+  $('fHide').hidden = !builtin; $('fHide').textContent = e.hidden ? '表示に戻す' : '非表示にする';
+  $('fReset').hidden = !(builtin && e.edited);
+  $('fDel').hidden = !(id && !e.builtin);
+  $('fNote').textContent = builtin ? '最初から入っている種目です。削除はできませんが、非表示にできます（非表示でもA/B/C週では使われます）。' : '';
+  mShow('form');
+  $('fNm').focus();
+}
+function formValues() {
+  const v = { nm: $('fNm').value, cat: $('fCat').value, tg: $('fTg').value, tp: $('fTp').value, dose: $('fDose').value, hr: Number($('fHr').value) };
+  for (const [f] of FLAGS) v[f] = $('fl-' + f).checked;
+  return v;
+}
+// 種目のデータが変わったあと：作り直して、画面と保存に反映する
+function libChanged(msg) { rebuild(st.lib); all(); mList(); mShow('list'); if (msg) toast(msg); }
+
+$('openManage').onclick = () => { $('mCat').value = st.cat; mList(); mShow('list'); if (mg.showModal) mg.showModal(); else mg.setAttribute('open', ''); };
+$('mClose').onclick = closeMg;
+$('mCat').onchange = mList;
+$('mNew').onclick = () => {
+  if (st.lib.custom.length >= MAX_CUSTOM) { toast('自分で追加できる種目は' + MAX_CUSTOM + '個までです'); return; }
+  mOpenForm('');
+};
+$('mItems').addEventListener('click', e => { const b = e.target.closest('[data-ed]'); if (b) mOpenForm(b.dataset.ed); });
+$('fCancel').onclick = () => mShow('list');
+$('mForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = formValues();
+  if (!v.nm.trim()) { toast('名前を入れてください'); $('fNm').focus(); return; }
+  if (!editing) {
+    // ID は作るときに1回だけ発行する
+    const id = 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    st.lib.custom.push({ id, ...cleanEx(v, { ...v, hr: 2 }) });
+    if (v.cat !== st.cat) st.cat = v.cat;
+    if ($('mCat').value) $('mCat').value = v.cat; // 追加した種目が一覧に見えるように
+    libChanged('「' + v.nm.trim() + '」を追加しました');
+  } else if (!getEx(editing).builtin) {
+    const i = st.lib.custom.findIndex(c => c.id === editing);
+    if (i >= 0) st.lib.custom[i] = { id: editing, ...cleanEx(v, st.lib.custom[i]) };
+    libChanged('保存しました');
+  } else {
+    const base = EX.find(x => x.id === editing);
+    const o = cleanEx(v, base);
+    // 初期値と同じなら、編集の記録を消す
+    const same = Object.keys(o).every(k => o[k] === base[k]);
+    if (same) delete st.lib.over[editing]; else st.lib.over[editing] = o;
+    libChanged('保存しました');
+  }
+});
+$('fHide').onclick = () => {
+  const h = st.lib.hidden, i = h.indexOf(editing);
+  if (i >= 0) h.splice(i, 1); else h.push(editing);
+  libChanged(i >= 0 ? '表示に戻しました' : '非表示にしました（A/B/C週では使われます）');
+};
+$('fReset').onclick = () => { delete st.lib.over[editing]; libChanged('初期値に戻しました'); };
+$('fDel').onclick = () => { $('mConfirm').hidden = false; };
+$('fDelNo').onclick = () => { $('mConfirm').hidden = true; };
+$('fDelYes').onclick = () => {
+  st.lib.custom = st.lib.custom.filter(c => c.id !== editing);
+  libChanged('削除しました（メニューに残っている分は「削除された種目」と出ます）');
 };
 
 all();

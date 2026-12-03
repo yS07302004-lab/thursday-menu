@@ -1,15 +1,60 @@
 // 保存・読み込み・データの検査と移行
-import { EX, CATS, TYPES, HRS, LEGACY, WARMUP } from './data.js';
+import { EX, CATS, TYPES, HRS, LEGACY, WARMUP, FLAGS } from './data.js';
 
 export const KEY = 'thursday-menu:data';
 const OLD_KEY = 'thuMenu';
-export const VERSION = 2;
+export const VERSION = 3;
 export const MAX_BLOCKS = 20;
+export const MAX_CUSTOM = 300;
 
 const MODES = ['circ', 'list', 'rest'];
-const ids = new Set(EX.map(e => e.id));
+const builtinIds = new Set(EX.map(e => e.id));
 const catIds = new Set(CATS.map(c => c[0]));
-const dose = id => (EX.find(e => e.id === id) || {}).dose || '';
+// 自分で追加した種目の ID（u- で始まる）。削除済みでもメニューには「（削除された種目）」として残す
+export const isUserId = id => typeof id === 'string' && /^u-[a-z0-9]{4,40}$/i.test(id);
+const okId = id => builtinIds.has(id) || isUserId(id);
+// 種目の目安（初期の「目安」の文字）を引く。sanitize の中で自作種目も引けるように差し替える
+let doseOf = id => (EX.find(e => e.id === id) || {}).dose || '';
+const dose = id => doseOf(id);
+
+// 種目1つを検査する（自作・初期の種目の編集で共通）。合わない項目は def の値にする
+export function cleanEx(raw, def) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const nm = str(r.nm, '', 60).trim();
+  const e = {
+    nm: nm || def.nm,
+    cat: catIds.has(r.cat) ? r.cat : def.cat,
+    tg: str(r.tg, def.tg, 100),
+    tp: str(r.tp, def.tp, 100),
+    dose: str(r.dose, def.dose, 100),
+    hr: int(r.hr, 1, 3, def.hr)
+  };
+  for (const [f] of FLAGS) e[f] = typeof r[f] === 'boolean' ? r[f] : !!def[f];
+  return e;
+}
+const BLANK = { nm: '（名前なし）', cat: 'whole', tg: '', tp: '', dose: '', hr: 2, jump: false, throw: false, cue: false, equip: false, backNG: false };
+
+// 種目の追加・編集・非表示のデータを検査する
+export function cleanLib(raw) {
+  const lib = { custom: [], over: {}, hidden: [] };
+  if (!raw || typeof raw !== 'object') return lib;
+  const seen = new Set();
+  if (Array.isArray(raw.custom)) {
+    for (const c of raw.custom) {
+      if (!c || typeof c !== 'object' || !isUserId(c.id) || seen.has(c.id)) continue;
+      if (lib.custom.length >= MAX_CUSTOM) break;
+      seen.add(c.id);
+      lib.custom.push({ id: c.id, ...cleanEx(c, BLANK) });
+    }
+  }
+  if (raw.over && typeof raw.over === 'object' && !Array.isArray(raw.over)) {
+    for (const e of EX) {
+      if (raw.over[e.id] && typeof raw.over[e.id] === 'object') lib.over[e.id] = cleanEx(raw.over[e.id], e);
+    }
+  }
+  if (Array.isArray(raw.hidden)) lib.hidden = [...new Set(raw.hidden.filter(id => builtinIds.has(id)))];
+  return lib;
+}
 
 const int = (v, lo, hi, def) => {
   const x = Number(v);
@@ -50,7 +95,7 @@ function cleanBlock(saved, type) {
     rr: int(saved.rr, 0, 600, t.rr ?? 60),
     items: Array.isArray(saved.items)
       ? saved.items
-          .filter(i => i && typeof i === 'object' && ids.has(i.id))
+          .filter(i => i && typeof i === 'object' && okId(i.id))
           .slice(0, 40)
           .map(i => ({ id: i.id, note: str(i.note, dose(i.id)) }))
       : []
@@ -92,9 +137,15 @@ function cleanBlocks(list, legacy) {
 // どんな形のデータが来ても、正しい形の状態を返す
 export function sanitize(raw, fallback) {
   const st = JSON.parse(JSON.stringify(fallback));
+  st.lib = cleanLib(st.lib);
+  doseOf = id => (EX.find(e => e.id === id) || {}).dose || '';
   if (!raw || typeof raw !== 'object') return st;
   st.ppl = int(raw.ppl, 1, 20, st.ppl);
   if (typeof raw.cat === 'string' && catIds.has(raw.cat)) st.cat = raw.cat;
+  // 種目の追加・編集（version 3 から。なければ空）
+  st.lib = cleanLib(raw.lib);
+  const cd = Object.fromEntries(st.lib.custom.map(c => [c.id, c.dose]));
+  doseOf = id => cd[id] ?? (st.lib.over[id] || EX.find(e => e.id === id) || {}).dose ?? '';
   if (Array.isArray(raw.blocks) && raw.blocks.length) {
     // version 2 より前（段階1・土台）のデータは、k='1'〜'7' の7枠
     const legacy = !(Number(raw.version) >= 2);
@@ -110,7 +161,7 @@ export function sanitize(raw, fallback) {
 }
 
 // 書き出す形（保存・JSON のコピーで共通）
-export const toJSON = st => ({ version: VERSION, ppl: st.ppl, act: st.act, cat: st.cat, blocks: st.blocks });
+export const toJSON = st => ({ version: VERSION, ppl: st.ppl, act: st.act, cat: st.cat, blocks: st.blocks, lib: st.lib });
 
 export function load(fallback) {
   let raw = null;

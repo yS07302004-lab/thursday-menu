@@ -35,7 +35,7 @@
   <div class="grid">
     <section class="panel" id="editor" aria-live="polite"></section>
     <section>
-      <h2>種目を選ぶ<span style="font-size:14px;font-weight:500;color:var(--sub)">　タップで選択中のブロックに追加</span></h2>
+      <div class="box-h"><h2>種目を選ぶ<span style="font-size:14px;font-weight:500;color:var(--sub)">　タップで選択中のブロックに追加</span></h2><button id="openManage">種目を管理</button></div>
       <div class="cats" id="cats"></div>
       <label class="opt"><input type="checkbox" id="back"> 今日は腰に痛みのある子がいる（反る・ひねる種目に印）</label>
       <div class="box" id="box"></div>
@@ -63,6 +63,31 @@
   <div class="row"><button id="exportJson">データ（JSON）をコピー</button><button id="importJson">貼り付けたデータを読み込む</button></div>
   <textarea id="json" rows="4" aria-label="データ（JSON）" placeholder="ここにデータを貼り付け"></textarea>
   <p class="ver" id="ver"></p>
+</dialog>
+
+<dialog id="manage" class="manage">
+  <div id="mList">
+    <h2>種目を管理</h2>
+    <div class="row" style="margin-top:0"><select id="mCat" aria-label="カテゴリで絞り込む"></select><button id="mNew">＋ 新しい種目</button><button id="mClose">閉じる</button></div>
+    <ul class="mitems" id="mItems"></ul>
+  </div>
+  <form id="mForm" hidden>
+    <h2 id="mTitle">種目を編集</h2>
+    <label class="fld">名前<input id="fNm" maxlength="60" required></label>
+    <label class="fld">カテゴリ<select id="fCat"></select></label>
+    <label class="fld">主な標的<input id="fTg" maxlength="100"></label>
+    <label class="fld">ポイント<input id="fTp" maxlength="100"></label>
+    <label class="fld">目安<input id="fDose" maxlength="100" placeholder="例：20秒、左右10回"></label>
+    <label class="fld">心拍<select id="fHr"><option value="1">★☆☆（低め）</option><option value="2">★★☆（中くらい）</option><option value="3">★★★（高め）</option></select></label>
+    <fieldset class="flags"><legend>印</legend><div id="fFlags"></div></fieldset>
+    <p class="info" id="fNote"></p>
+    <div class="row"><button type="submit" class="primary">保存</button><button type="button" id="fCancel">やめる</button></div>
+    <div class="row"><button type="button" id="fHide">非表示にする</button><button type="button" id="fReset">初期値に戻す</button><button type="button" class="danger" id="fDel">削除</button></div>
+    <div id="mConfirm" hidden>
+      <p class="warn">この種目を削除しますか？（元に戻せません）</p>
+      <div class="row"><button type="button" class="danger" id="fDelYes">はい、削除する</button><button type="button" id="fDelNo">やめる</button></div>
+    </div>
+  </form>
 </dialog>
 
 <div class="toast" id="toast"></div>

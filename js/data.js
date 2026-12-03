@@ -53,7 +53,22 @@ const RAW = [
   ['shug', 'シャトルラン チームリレー', 'game', 3, '全身', '', '8分', '']
 ];
 
-export const EX = RAW.map(a => ({ id: a[0], nm: a[1], cat: a[2], hr: a[3], tg: a[4], tp: a[5], dose: a[6], f: a[7] }));
+// 印は true/false の項目で持つ（段階3から）
+export const FLAGS = [['jump', 'ジャンプ'], ['throw', '投げる'], ['cue', '指導者の合図'], ['equip', '器具'], ['backNG', '腰痛NG']];
+
+// 土台の文字列の印（'j' 't' 'tw' 'b' 'c' 'e'）を、true/false の項目に移す
+export function flagsFrom(f) {
+  const s = String(f || '');
+  return {
+    jump: s.includes('j'),
+    throw: s.includes('t'),
+    cue: s.includes('c'),
+    equip: s.includes('e'),
+    backNG: s.includes('tw') || s.includes('b')
+  };
+}
+
+export const EX = RAW.map(a => ({ id: a[0], nm: a[1], cat: a[2], hr: a[3], tg: a[4], tp: a[5], dose: a[6], ...flagsFrom(a[7]) }));
 
 export const CATS = [['lower', '下肢'], ['calf', '下腿・足部'], ['front', '体幹前面'], ['back', '体幹後面'], ['upper', '上肢'], ['scap', '肩甲帯'], ['whole', '全身'], ['ball', '野球動作'], ['game', 'ゲーム'], ['prep', '準備・整理']];
 
