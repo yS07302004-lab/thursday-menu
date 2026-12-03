@@ -1,6 +1,8 @@
 // サービスワーカー：一度開いたあとはオフラインでも起動できるようにする
 // ファイルを変えたら CACHE の版の番号を上げる（古いキャッシュは自動で消える）
-const CACHE = 'thursday-menu-v2';
+// ネットにつながるときは、いつも最新のファイルを取りにいく（ネット優先）。
+// つながらないときだけ、キャッシュから出す。古い版と新しい版のファイルが混ざらないようにするため。
+const CACHE = 'thursday-menu-v3';
 const FILES = [
   './',
   './index.html',
@@ -16,7 +18,12 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // ブラウザの HTTP キャッシュを使わず、必ずサーバーから取り直す
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
@@ -32,12 +39,12 @@ self.addEventListener('fetch', e => {
   // 同じオリジンの GET だけを扱う（api.github.com や Google Fonts は素通し）
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(hit => {
-      const net = fetch(req).then(res => {
+    fetch(req, { cache: 'no-cache' })
+      .then(res => {
         if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
-      }).catch(() => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
-      return hit || net;
-    })
+      })
+      .catch(() => caches.match(req, { ignoreSearch: true })
+        .then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });

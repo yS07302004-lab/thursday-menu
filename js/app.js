@@ -325,4 +325,13 @@ $('importJson').onclick = () => {
 all();
 
 // ---- オフライン起動のための Service Worker ----
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // 新しい版のサービスワーカーに切り替わったら、1回だけ読み直して新しい画面にする
+  const had = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had || reloaded) return;
+    reloaded = true; location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => {});
+}
