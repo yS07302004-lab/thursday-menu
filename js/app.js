@@ -1,5 +1,5 @@
 // 画面と操作
-import { EX, CATS, TYPES, BASE, PRE, WARMUP, COOL, CAUTIONS, FLAGS } from './data.js';
+import { EX, CATS, TYPES, BASE, PRE, SETS, WARMUP, COOL, CAUTIONS, FLAGS } from './data.js';
 import { load, save as saveData, clearAll, sanitize, toJSON, fromTemplate, cleanEx, VERSION, MAX_BLOCKS, MAX_CUSTOM } from './storage.js';
 
 const NUMS = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
@@ -233,6 +233,25 @@ document.querySelectorAll('button[data-p]').forEach(b => {
       notice(`<b>${esc(b.dataset.p)}週のうち、入れる枠がなかった種目</b><ul>${left.map(l => `<li>${esc(l.where)}：${esc(l.names.join(' / '))}</li>`).join('')}</ul>`);
       toast(b.dataset.p + '週を読み込みました（入らなかった種目あり）');
     } else { notice(''); toast(b.dataset.p + '週を読み込みました'); }
+  };
+});
+// 枠構成ごと読み込む（ウォームアップの枠はそのまま残す・元に戻せる）
+document.querySelectorAll('button[data-set]').forEach(b => {
+  b.onclick = () => {
+    const set = SETS[b.dataset.set]; if (!set) return;
+    push();
+    const warm = st.blocks.find(isWarm);
+    const rest = set.blocks.map(t => {
+      const nb = fromTemplate(t.type, t.nm);
+      Object.assign(nb, { dur: t.dur, mode: t.mode, hr: t.hr, cat: t.cat });
+      nb.items = t.items.map(([id, note]) => ({ id, note: note ?? getEx(id).dose }));
+      return nb;
+    });
+    st.blocks = warm ? [warm, ...rest] : rest;
+    st.act = (st.blocks[1] || st.blocks[0]).k; st.cat = blk(st.act).cat || st.cat;
+    all();
+    notice(`<b>${esc(set.label)}</b><p style="margin:4px 0 0">${esc(set.note)}</p>`);
+    toast('読み込みました（元に戻せます）');
   };
 });
 $('notice').addEventListener('click', e => { if (e.target.id === 'closeNotice') notice(''); });
