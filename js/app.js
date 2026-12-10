@@ -1,5 +1,5 @@
 // 画面と操作
-import { EX, CATS, TYPES, BASE, PRE, SETS, WARMUP, COOL, CAUTIONS, FLAGS } from './data.js';
+import { EX, CATS, TYPES, BASE, PRE, SETS, WARMUP, COOL, CAUTIONS, FLAGS, HOW } from './data.js';
 import { load, save as saveData, clearAll, sanitize, toJSON, fromTemplate, cleanEx, VERSION, MAX_BLOCKS, MAX_CUSTOM } from './storage.js';
 
 const NUMS = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
@@ -182,7 +182,7 @@ function box() {
     last = e.cat;
     const ng = st.back && e.backNG;
     const badges = [e.jump ? 'ジャンプ' : '', e.throw ? '投げる' : '', e.cue ? '指導者の合図' : '', e.equip ? '器具' : '', !e.builtin ? '自作' : '', used.includes(e.id) ? '追加済' : ''].filter(Boolean);
-    return head + `<button class="card${b.mode === 'rest' ? ' dim' : ''}" data-e="${esc(e.id)}"><span class="nm">${esc(e.nm)}</span><span class="tg">${esc(e.tg)} <span class="hr" aria-label="心拍${Number(e.hr)}">${stars(e.hr)}</span></span>${e.tp ? `<span class="tp">${esc(e.tp)}</span>` : ''}<span class="bd"><i>${esc(e.dose)}</i>${badges.map(x => `<i>${x}</i>`).join('')}${ng ? '<i class="ng">腰痛NG</i>' : ''}</span></button>`;
+    return head + `<button class="card${b.mode === 'rest' ? ' dim' : ''}" data-e="${esc(e.id)}"><span class="nm">${esc(e.nm)}<span class="how" data-how="${esc(e.id)}">やり方</span></span><span class="tg">${esc(e.tg)} <span class="hr" aria-label="心拍${Number(e.hr)}">${stars(e.hr)}</span></span>${e.tp ? `<span class="tp">${esc(e.tp)}</span>` : ''}<span class="bd"><i>${esc(e.dose)}</i>${badges.map(x => `<i>${x}</i>`).join('')}${ng ? '<i class="ng">腰痛NG</i>' : ''}</span></button>`;
   }).join('');
 }
 
@@ -261,6 +261,24 @@ function loadSet(key) {
 }
 document.querySelectorAll('button[data-set]').forEach(b => { b.onclick = () => loadSet(b.dataset.set); });
 
+// ---- やり方 ----
+function showHow(id) {
+  const e = getEx(id);
+  const steps = (!e.edited && HOW[id]) || null;
+  $('howBody').innerHTML = `<h2>${esc(e.nm)}</h2>`
+    + (steps ? `<ol class="howlist">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '')
+    + (e.tp ? `<p><b>ポイント</b>：${esc(e.tp)}</p>` : '')
+    + (e.dose ? `<p><b>目安</b>：${esc(e.dose)}</p>` : '')
+    + (e.tg ? `<p class="setnote">主な標的：${esc(e.tg)}</p>` : '')
+    + (!steps && !e.tp ? '<p>やり方の説明はまだありません。</p>' : '');
+  const d = $('how'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+}
+$('closeHow').onclick = () => { const d = $('how'); if (d.close) d.close(); else d.removeAttribute('open'); };
+document.addEventListener('click', e => {
+  const h = e.target.closest('[data-how]'); if (!h) return;
+  e.preventDefault(); e.stopImmediatePropagation(); showHow(h.dataset.how);
+}, true);
+
 // ---- 一覧で見る ----
 const openDlg = d => { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); };
 const shutDlg = d => { if (d.close) d.close(); else d.removeAttribute('open'); };
@@ -268,8 +286,12 @@ const exNames = ids => ids.map(id => esc(getEx(id).nm)).join(' / ');
 
 // 指導中に見る全画面のメニュー
 $('openView').onclick = () => {
-  $('viewBody').innerHTML = `<p class="vmeta">${esc(st.date)}　${esc(st.ppl)}人</p>` + rows().map(r =>
-    `<div class="vrow"><div class="vtime">${esc(r.time)}</div><div class="vname"><span class="bn">${esc(r.no)}</span>${esc(r.nm)}<span class="vhr">心拍${esc(r.hr)}</span></div><div class="vc">${esc(r.c).replace(/ \/ /g, '<br>')}</div></div>`).join('')
+  $('viewBody').innerHTML = `<p class="vmeta">${esc(st.date)}　${esc(st.ppl)}人</p>` + rows().map((r, i) =>
+    { const b = st.blocks[i];
+      const c = (b.mode === 'rest' || !b.items.length) ? esc(r.c)
+        : b.items.map((it, n) => `<button class="vitem" data-how="${esc(it.id)}">${b.mode === 'circ' ? (n + 1) + '. ' : ''}${esc(getEx(it.id).nm)}${b.mode !== 'circ' && it.note ? `<small>（${esc(it.note)}）</small>` : ''}<span class="how">やり方</span></button>`).join('')
+          + (b.mode === 'circ' ? `<div class="vsub">各${b.w}秒（移動${b.r}秒）×${b.n}周、周の間${b.rr}秒</div>` : '');
+      return `<div class="vrow"><div class="vtime">${esc(r.time)}</div><div class="vname"><span class="bn">${esc(r.no)}</span>${esc(r.nm)}<span class="vhr">心拍${esc(r.hr)}</span></div><div class="vc">${c}</div></div>`; }).join('')
     + `<ul class="cautions">${CAUTIONS.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
   openDlg($('view'));
 };
