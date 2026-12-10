@@ -24,7 +24,7 @@
   <div class="strip" id="strip" role="tablist" aria-label="時間割"></div>
   <div class="sum"><span id="total"></span><span id="hint"></span></div>
   <div class="tools">
-    <button data-p="A">A週を読み込む</button><button data-p="B">B週を読み込む</button><button data-p="C">C週を読み込む</button><button data-set="offday">練習前メニュー</button>
+    <button data-p="A">A週を読み込む</button><button data-p="B">B週を読み込む</button><button data-p="C">C週を読み込む</button><button data-set="offday">練習前メニュー</button><button class="ghost" id="openSets">メニュー一覧</button>
     <button class="ghost" id="undo">元に戻す</button><button class="ghost" id="clear">種目を全部外す</button><button class="ghost" id="openSettings">設定</button>
   </div>
   <div class="tools add"><select id="addType" aria-label="追加する枠の種類"></select><button id="addBlock">＋ 枠を追加</button></div>
@@ -43,7 +43,7 @@
   </div>
 
   <section style="margin-top:32px">
-    <div class="out-h"><h2 style="margin:0">今日のメニュー表</h2><button id="copy">テキストでコピー</button></div>
+    <div class="out-h"><h2 style="margin:0">今日のメニュー表</h2><div class="row" style="margin:0"><button id="openView">全画面で見る</button><button id="copy">テキストでコピー</button></div></div>
     <div class="table"><table><thead><tr><th>時間</th><th>ブロック</th><th>内容</th><th>心拍</th></tr></thead><tbody id="out"></tbody></table></div>
     <ul class="cautions" id="cautions"></ul>
     <p class="note">種目・目安はメニュー集（部位別）から。サーキットは表の回数ではなく時間で行います。ジャンプ系は1つのサーキットに2種目まで、続けて並べないのが目安です。内容は端末内にだけ保存されます。</p>
@@ -63,6 +63,16 @@
   <div class="row"><button id="exportJson">データ（JSON）をコピー</button><button id="importJson">貼り付けたデータを読み込む</button></div>
   <textarea id="json" rows="4" aria-label="データ（JSON）" placeholder="ここにデータを貼り付け"></textarea>
   <p class="ver" id="ver"></p>
+</dialog>
+
+<dialog id="view" class="view">
+  <div class="seth"><h2>今日のメニュー</h2><button id="closeView">閉じる</button></div>
+  <div id="viewBody"></div>
+</dialog>
+
+<dialog id="sets" class="manage">
+  <div class="seth"><h2>メニュー一覧</h2><button id="closeSets">閉じる</button></div>
+  <div id="setsBody"></div>
 </dialog>
 
 <dialog id="manage" class="manage">

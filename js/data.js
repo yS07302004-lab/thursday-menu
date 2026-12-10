@@ -122,13 +122,14 @@ export const SETS = {
     label: '練習前メニュー（オフェンスDAYの前）',
     blocks: [
       { type: 'free', nm: 'モビリティ', dur: 10, mode: 'list', hr: '低', cat: 'prep', items: [['tspine'], ['hip90'], ['wgs']] },
+      { type: 'circuit', nm: '心拍アップ・サーキット', dur: 8, mode: 'circ', w: 20, r: 10, n: 2, rr: 60, hr: '中〜高', cat: 'whole', items: [['knee'], ['mc'], ['bear'], ['sprawl']] },
       { type: 'agility', nm: '敏捷性・反応ゲーム', dur: 20, mode: 'list', hr: '高', cat: 'ball', items: [['react', '5〜10m×本数を決める・休息長め'], ['mirror']] },
-      { type: 'free', nm: '片脚系', dur: 10, mode: 'list', hr: '中', cat: 'lower', items: [['slbal'], ['rdl', '左右6〜8回（少なめ）']] },
+      { type: 'free', nm: '片脚系', dur: 6, mode: 'list', hr: '中', cat: 'lower', items: [['slbal'], ['rdl', '左右6回（少なめ）']] },
       { type: 'free', nm: '肩・肩甲骨', dur: 8, mode: 'list', hr: '低', cat: 'scap', items: [['er', '軽く1〜2セット'], ['ytw', '各5回×1〜2セット']] },
       { type: 'free', nm: '抗回旋コア（ペア対戦）', dur: 8, mode: 'list', hr: '中', cat: 'front', items: [['pallof'], ['dead'], ['sidepl']] },
-      { type: 'rest', nm: '給水・移行', dur: 9, mode: 'rest', hr: '低', cat: 'prep', items: [] }
+      { type: 'rest', nm: '給水・移行', dur: 5, mode: 'rest', hr: '低', cat: 'prep', items: [] }
     ],
-    note: 'このあとの練習（回旋・ジャンプ・スイング）とかぶる種目は入れていません。追い込まず中くらいの強度で。'
+    note: 'このあとの練習（回旋・ジャンプ・スイング）とかぶる種目は入れていません。心拍アップはジャンプなしの種目だけ。追い込まず中くらいの強度で。'
   }
 };
 

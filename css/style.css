@@ -136,3 +136,19 @@ dialog h2{margin-top:0}
 .cautions{margin:10px 0 0;padding-left:1.2em;font-size:14px}
 .cautions li{margin:4px 0}
 .ver{font-size:13px;color:var(--sub);margin-top:14px}
+
+/* 一覧で見る */
+.cathead{grid-column:1/-1;width:100%;font-size:15px;margin:14px 0 2px;color:var(--sub)}
+.seth{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.seth h2,.seth h3{margin:0}
+.setcard{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
+.setcard ul{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.6}
+.setnote{margin:6px 0 0;font-size:13px;color:var(--sub)}
+dialog.view{width:100vw;height:100vh;max-width:100vw;max-height:100vh;margin:0;border:0;border-radius:0;padding:16px;overflow:auto}
+.vmeta{margin:6px 0 0;color:var(--sub)}
+.vrow{border-bottom:1px solid var(--line);padding:12px 0}
+.vtime{font-size:15px;color:var(--sub)}
+.vname{font-size:22px;font-weight:700;margin:2px 0 4px}
+.vname .bn{margin-right:6px}
+.vhr{font-size:13px;font-weight:500;color:var(--sub);margin-left:8px}
+.vc{font-size:18px;line-height:1.6;white-space:pre-line}

@@ -165,17 +165,24 @@ function editor() {
   $('editor').innerHTML = h;
 }
 
-function cats() { $('cats').innerHTML = CATS.map(c => `<button data-c="${esc(c[0])}" class="${st.cat === c[0] ? 'on' : ''}">${esc(c[1])}</button>`).join(''); }
+function cats() { $('cats').innerHTML = `<button data-c="all" class="${st.cat === 'all' ? 'on' : ''}">すべて</button>` + CATS.map(c => `<button data-c="${esc(c[0])}" class="${st.cat === c[0] ? 'on' : ''}">${esc(c[1])}</button>`).join(''); }
 
 function box() {
   const b = blk(st.act);
   const used = b.items.map(i => i.id);
-  const list = LIST.filter(e => e.cat === st.cat && !e.hidden);
+  const isAll = st.cat === 'all';
+  const list = LIST.filter(e => (isAll || e.cat === st.cat) && !e.hidden);
   if (!list.length) { $('box').innerHTML = `<div class="empty">このカテゴリに表示する種目がありません（「種目を管理」で追加・表示できます）</div>`; return; }
+  // 「すべて」のときは、カテゴリの見出しを入れて並べる
+  const order = Object.fromEntries(CATS.map((c, i) => [c[0], i]));
+  if (isAll) list.sort((a, b) => (order[a.cat] ?? 99) - (order[b.cat] ?? 99));
+  let last = null;
   $('box').innerHTML = list.map(e => {
+    const head = isAll && e.cat !== last ? `<h3 class="cathead">${esc(CATNAME[e.cat] || 'その他')}</h3>` : '';
+    last = e.cat;
     const ng = st.back && e.backNG;
     const badges = [e.jump ? 'ジャンプ' : '', e.throw ? '投げる' : '', e.cue ? '指導者の合図' : '', e.equip ? '器具' : '', !e.builtin ? '自作' : '', used.includes(e.id) ? '追加済' : ''].filter(Boolean);
-    return `<button class="card${b.mode === 'rest' ? ' dim' : ''}" data-e="${esc(e.id)}"><span class="nm">${esc(e.nm)}</span><span class="tg">${esc(e.tg)} <span class="hr" aria-label="心拍${Number(e.hr)}">${stars(e.hr)}</span></span>${e.tp ? `<span class="tp">${esc(e.tp)}</span>` : ''}<span class="bd"><i>${esc(e.dose)}</i>${badges.map(x => `<i>${x}</i>`).join('')}${ng ? '<i class="ng">腰痛NG</i>' : ''}</span></button>`;
+    return head + `<button class="card${b.mode === 'rest' ? ' dim' : ''}" data-e="${esc(e.id)}"><span class="nm">${esc(e.nm)}</span><span class="tg">${esc(e.tg)} <span class="hr" aria-label="心拍${Number(e.hr)}">${stars(e.hr)}</span></span>${e.tp ? `<span class="tp">${esc(e.tp)}</span>` : ''}<span class="bd"><i>${esc(e.dose)}</i>${badges.map(x => `<i>${x}</i>`).join('')}${ng ? '<i class="ng">腰痛NG</i>' : ''}</span></button>`;
   }).join('');
 }
 
@@ -224,26 +231,25 @@ $('pm').onclick = () => { st.ppl = Math.max(1, st.ppl - 1); all(); };
 $('pp').onclick = () => { st.ppl = Math.min(20, st.ppl + 1); all(); };
 $('date').onchange = e => { st.date = e.target.value; };
 $('back').onchange = e => { st.back = e.target.checked; all(); };
-document.querySelectorAll('button[data-p]').forEach(b => {
-  b.onclick = () => {
-    push();
-    const left = applyWeek(st.blocks, b.dataset.p);
-    all();
-    if (left.length) {
-      notice(`<b>${esc(b.dataset.p)}週のうち、入れる枠がなかった種目</b><ul>${left.map(l => `<li>${esc(l.where)}：${esc(l.names.join(' / '))}</li>`).join('')}</ul>`);
-      toast(b.dataset.p + '週を読み込みました（入らなかった種目あり）');
-    } else { notice(''); toast(b.dataset.p + '週を読み込みました'); }
-  };
-});
+function loadWeek(p) {
+  push();
+  const left = applyWeek(st.blocks, p);
+  all();
+  if (left.length) {
+    notice(`<b>${esc(p)}週のうち、入れる枠がなかった種目</b><ul>${left.map(l => `<li>${esc(l.where)}：${esc(l.names.join(' / '))}</li>`).join('')}</ul>`);
+    toast(p + '週を読み込みました（入らなかった種目あり）');
+  } else { notice(''); toast(p + '週を読み込みました'); }
+}
+document.querySelectorAll('button[data-p]').forEach(b => { b.onclick = () => loadWeek(b.dataset.p); });
 // 枠構成ごと読み込む（ウォームアップの枠はそのまま残す・元に戻せる）
-document.querySelectorAll('button[data-set]').forEach(b => {
-  b.onclick = () => {
-    const set = SETS[b.dataset.set]; if (!set) return;
+function loadSet(key) {
+    const set = SETS[key]; if (!set) return;
     push();
     const warm = st.blocks.find(isWarm);
     const rest = set.blocks.map(t => {
       const nb = fromTemplate(t.type, t.nm);
       Object.assign(nb, { dur: t.dur, mode: t.mode, hr: t.hr, cat: t.cat });
+      for (const f of ['w', 'r', 'n', 'rr']) if (t[f] != null) nb[f] = t[f];
       nb.items = t.items.map(([id, note]) => ({ id, note: note ?? getEx(id).dose }));
       return nb;
     });
@@ -252,7 +258,45 @@ document.querySelectorAll('button[data-set]').forEach(b => {
     all();
     notice(`<b>${esc(set.label)}</b><p style="margin:4px 0 0">${esc(set.note)}</p>`);
     toast('読み込みました（元に戻せます）');
-  };
+}
+document.querySelectorAll('button[data-set]').forEach(b => { b.onclick = () => loadSet(b.dataset.set); });
+
+// ---- 一覧で見る ----
+const openDlg = d => { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); };
+const shutDlg = d => { if (d.close) d.close(); else d.removeAttribute('open'); };
+const exNames = ids => ids.map(id => esc(getEx(id).nm)).join(' / ');
+
+// 指導中に見る全画面のメニュー
+$('openView').onclick = () => {
+  $('viewBody').innerHTML = `<p class="vmeta">${esc(st.date)}　${esc(st.ppl)}人</p>` + rows().map(r =>
+    `<div class="vrow"><div class="vtime">${esc(r.time)}</div><div class="vname"><span class="bn">${esc(r.no)}</span>${esc(r.nm)}<span class="vhr">心拍${esc(r.hr)}</span></div><div class="vc">${esc(r.c).replace(/ \/ /g, '<br>')}</div></div>`).join('')
+    + `<ul class="cautions">${CAUTIONS.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  openDlg($('view'));
+};
+$('closeView').onclick = () => shutDlg($('view'));
+
+// 読み込めるメニューの一覧
+$('openSets').onclick = () => {
+  const weeks = Object.entries(PRE).map(([p, pre]) => {
+    const lines = Object.entries(pre).flatMap(([type, lists]) => lists.map((ids, i) =>
+      `<li><b>${esc(TYPES[type].label)}${lists.length > 1 ? (i + 1) : ''}</b>：${exNames(ids)}</li>`));
+    return `<div class="setcard"><div class="seth"><h3>${esc(p)}週</h3><button data-lp="${esc(p)}">読み込む</button></div><p class="setnote">今の枠構成のまま、同じ種類の枠に種目を入れます。</p><ul>${lines.join('')}</ul></div>`;
+  });
+  const sets = Object.entries(SETS).map(([key, set]) => {
+    let t = 10;
+    const lines = set.blocks.map(b => { const s = t; t += b.dur;
+      return `<li><b>${s}–${t}分 ${esc(b.nm)}</b>${b.items.length ? '：' + exNames(b.items.map(x => x[0])) : ''}</li>`; });
+    return `<div class="setcard"><div class="seth"><h3>${esc(set.label)}</h3><button data-ls="${esc(key)}">読み込む</button></div><p class="setnote">枠構成ごと入れ替えます（ウォームアップ0–10分はそのまま）。${esc(set.note)}</p><ul>${lines.join('')}</ul></div>`;
+  });
+  $('setsBody').innerHTML = sets.join('') + weeks.join('');
+  openDlg($('sets'));
+};
+$('closeSets').onclick = () => shutDlg($('sets'));
+$('setsBody').addEventListener('click', e => {
+  const w = e.target.closest('[data-lp]'), s = e.target.closest('[data-ls]');
+  if (!w && !s) return;
+  shutDlg($('sets'));
+  if (w) loadWeek(w.dataset.lp); else loadSet(s.dataset.ls);
 });
 $('notice').addEventListener('click', e => { if (e.target.id === 'closeNotice') notice(''); });
 $('undo').onclick = () => { const h = hist.pop(); if (!h) { toast('戻せる操作がありません'); return; } st.blocks = JSON.parse(h);
@@ -384,7 +428,7 @@ function mList() {
 function mShow(view) { $('mList').hidden = view !== 'list'; $('mForm').hidden = view !== 'form'; $('mConfirm').hidden = true; }
 function mOpenForm(id) {
   editing = id;
-  const e = id ? getEx(id) : { nm: '', cat: $('mCat').value || st.cat, tg: '', tp: '', dose: '', hr: 2 };
+  const e = id ? getEx(id) : { nm: '', cat: $('mCat').value || (st.cat !== 'all' ? st.cat : blk(st.act).cat) || 'whole', tg: '', tp: '', dose: '', hr: 2 };
   $('mTitle').textContent = id ? '種目を編集' : '新しい種目';
   $('fNm').value = e.nm; $('fCat').value = e.cat; $('fTg').value = e.tg; $('fTp').value = e.tp; $('fDose').value = e.dose; $('fHr').value = String(e.hr || 2);
   for (const [f] of FLAGS) $('fl-' + f).checked = !!e[f];
@@ -404,7 +448,7 @@ function formValues() {
 // 種目のデータが変わったあと：作り直して、画面と保存に反映する
 function libChanged(msg) { rebuild(st.lib); all(); mList(); mShow('list'); if (msg) toast(msg); }
 
-$('openManage').onclick = () => { $('mCat').value = st.cat; mList(); mShow('list'); if (mg.showModal) mg.showModal(); else mg.setAttribute('open', ''); };
+$('openManage').onclick = () => { $('mCat').value = st.cat === 'all' ? '' : st.cat; mList(); mShow('list'); if (mg.showModal) mg.showModal(); else mg.setAttribute('open', ''); };
 $('mClose').onclick = closeMg;
 $('mCat').onchange = mList;
 $('mNew').onclick = () => {
